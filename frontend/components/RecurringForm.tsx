@@ -16,8 +16,6 @@ type Props = {
 const inputClass =
   "rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700";
 
-const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
-
 export default function RecurringForm({
   noun,
   kind,
@@ -78,19 +76,19 @@ export default function RecurringForm({
         defaultValue={editing?.amount}
         className={inputClass}
       />
-      <select
+      <input
         name="day_of_month"
-        required
-        defaultValue={editing?.day_of_month ?? 1}
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={31}
+        step={1}
+        placeholder="Día del mes (1-31)"
         aria-label="Día del mes"
+        required
+        defaultValue={editing?.day_of_month}
         className={inputClass}
-      >
-        {DAYS.map((d) => (
-          <option key={d} value={d}>
-            Día {d}
-          </option>
-        ))}
-      </select>
+      />
       <select
         name="category_id"
         required
