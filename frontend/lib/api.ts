@@ -163,6 +163,8 @@ export const api = {
     }),
   deleteCategory: (id: number) =>
     request<void>(`/categories/${id}`, { method: "DELETE" }),
+  renameCategory: (id: number, name: string) =>
+    request<Category>(`/categories/${id}`, { method: "PUT", body: JSON.stringify({ name }) }),
   updateCategoryBudget: (id: number, budget: string | null) =>
     request<Category>(`/categories/${id}`, { method: "PUT", body: JSON.stringify({ budget }) }),
 

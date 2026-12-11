@@ -38,12 +38,38 @@ def create_category():
 
 
 @bp.put("/categories/<int:category_id>")
-def update_category_budget(category_id):
-    """Único campo editable de una categoría por ahora: su presupuesto mensual."""
+def update_category(category_id):
+    """Edita el nombre y/o el presupuesto mensual: solo cambia lo que venga en el cuerpo.
+    El tipo (gasto/ingreso) no se puede cambiar. Se valida todo antes de aplicar nada,
+    así un error en un campo no deja el otro cambiado a medias."""
     category = get_owned_or_404(Category, category_id)
-    if category.kind != EXPENSE:
-        raise ValidationError({"budget": "Solo las categorías de gasto tienen presupuesto"})
-    category.budget = validate_budget(request.get_json(silent=True))
+    data = request.get_json(silent=True) or {}
+    if "name" not in data and "budget" not in data:
+        raise ValidationError({"category": "Falta 'name' o 'budget'"})
+
+    name = None
+    if "name" in data:
+        # Reusa la validación de alta; el tipo es siempre el de la categoría existente.
+        name = validate_category({"name": data["name"], "kind": category.kind})["name"]
+        duplicate = Category.query.filter(
+            Category.user_id == category.user_id,
+            Category.kind == category.kind,
+            Category.name == name,
+            Category.id != category.id,
+        ).first()
+        if duplicate:
+            return jsonify(errors={"name": "Ya existe esa categoría"}), 409
+
+    budget_given = "budget" in data
+    if budget_given:
+        if category.kind != EXPENSE:
+            raise ValidationError({"budget": "Solo las categorías de gasto tienen presupuesto"})
+        budget = validate_budget(data)
+
+    if name is not None:
+        category.name = name
+    if budget_given:
+        category.budget = budget
     db.session.commit()
     return jsonify(category.to_dict())
 

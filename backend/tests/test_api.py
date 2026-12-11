@@ -213,6 +213,76 @@ def test_category_budget_is_per_user(client, other_client):
     assert response.status_code == 404
 
 
+# --- Renombrar categorías ---
+
+
+def test_rename_category_updates_its_movements(client):
+    new_expense(client)  # en "Comida"
+    category_id = cat(client, "Comida")
+    response = client.put(f"/api/categories/{category_id}", json={"name": "  Supermercado "})
+    assert response.status_code == 200
+    assert response.json["name"] == "Supermercado"
+    # Los movimientos muestran el nombre nuevo (se lee de la relación, no se copia)
+    assert client.get("/api/expenses").json[0]["category"] == "Supermercado"
+
+
+def test_rename_keeps_budget_unless_given(client):
+    category_id = cat(client, "Comida")
+    client.put(f"/api/categories/{category_id}", json={"budget": "300"})
+    response = client.put(f"/api/categories/{category_id}", json={"name": "Súper"})
+    assert response.json["budget"] == "300.00"
+
+    both = client.put(f"/api/categories/{category_id}", json={"name": "Mercado", "budget": None})
+    assert both.status_code == 200
+    assert both.json == {**both.json, "name": "Mercado", "budget": None}
+
+
+def test_rename_to_its_own_name_is_allowed(client):
+    category_id = cat(client, "Comida")
+    assert client.put(f"/api/categories/{category_id}", json={"name": "Comida"}).status_code == 200
+
+
+def test_rename_rejects_duplicate_of_same_kind(client):
+    category_id = cat(client, "Comida")
+    response = client.put(f"/api/categories/{category_id}", json={"name": "Ocio"})
+    assert response.status_code == 409
+    assert "name" in response.json["errors"]
+
+
+def test_rename_allows_name_used_by_other_kind(client):
+    # "Salario" existe como ingreso: una categoría de gasto puede llamarse igual
+    category_id = cat(client, "Comida")
+    assert client.put(f"/api/categories/{category_id}", json={"name": "Salario"}).status_code == 200
+
+
+def test_rename_income_category(client):
+    category_id = cat(client, "Freelance", "income")
+    response = client.put(f"/api/categories/{category_id}", json={"name": "Changas"})
+    assert response.status_code == 200
+    assert response.json["kind"] == "income"
+
+
+@pytest.mark.parametrize("name", ["", "   ", "x" * 51, None])
+def test_rename_validation(client, name):
+    category_id = cat(client, "Comida")
+    response = client.put(f"/api/categories/{category_id}", json={"name": name})
+    assert response.status_code == 400
+    assert "name" in response.json["errors"]
+
+
+def test_invalid_budget_does_not_apply_rename(client):
+    category_id = cat(client, "Comida")
+    response = client.put(f"/api/categories/{category_id}", json={"name": "Súper", "budget": "-1"})
+    assert response.status_code == 400
+    assert cat(client, "Comida") == category_id  # el nombre no cambió
+
+
+def test_rename_is_per_user(client, other_client):
+    category_id = cat(client, "Comida")
+    response = other_client.put(f"/api/categories/{category_id}", json={"name": "Robado"})
+    assert response.status_code == 404
+
+
 # --- ?limit=N: los N movimientos más recientes (para "últimos movimientos" del panel) ---
 
 RESOURCES = [("expenses", new_expense), ("incomes", new_income)]
