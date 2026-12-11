@@ -1,0 +1,37 @@
+# API
+
+[← Volver al README](../README.md)
+
+El navegador llama a `/api/...` en el mismo origen del frontend y Next.js lo reenvía al backend Flask por la red interna de Docker. Todas las respuestas son JSON; los errores de validación llegan como `{"errors": {"campo": "mensaje"}}`.
+
+Todas las rutas, salvo `/api/health`, `/api/auth/register` y `/api/auth/login`, requieren sesión (si no, responden 401). Un recurso de otro usuario responde 404.
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| GET | `/api/health` | Estado del servicio |
+| POST | `/api/auth/register` | Crea una cuenta `{email, password}` e inicia sesión |
+| POST | `/api/auth/login` | Inicia sesión `{email, password}` |
+| POST | `/api/auth/logout` | Cierra la sesión |
+| GET | `/api/auth/me` | Usuario de la sesión actual `{id, email, name, created_at}` |
+| GET | `/api/profile` | Perfil del usuario con estadísticas (`stats`: gastos, ingresos y categorías) |
+| PATCH | `/api/profile` | Actualiza el nombre y/o la moneda `{name, currency}` (nombre vacío = sin nombre; `currency` es opcional, si no se manda no se toca) |
+| PUT | `/api/profile/password` | Cambia la contraseña `{current_password, new_password}`; cierra las demás sesiones |
+| GET | `/api/expenses?month=YYYY-MM&category_id=N&limit=N` | Lista de gastos, más recientes primero (filtros opcionales; `limit` de 1 a 100) |
+| POST | `/api/expenses` | Crea un gasto `{amount, description, date, category_id}` |
+| PUT | `/api/expenses/<id>` | Edita un gasto |
+| DELETE | `/api/expenses/<id>` | Borra un gasto |
+| GET | `/api/incomes?month=YYYY-MM&category_id=N&limit=N` | Lista de ingresos, más recientes primero (filtros opcionales; `limit` de 1 a 100) |
+| POST | `/api/incomes` | Crea un ingreso `{amount, description, date, category_id}` |
+| PUT | `/api/incomes/<id>` | Edita un ingreso |
+| DELETE | `/api/incomes/<id>` | Borra un ingreso |
+| GET | `/api/categories?kind=expense\|income` | Lista de categorías (filtro opcional por tipo) |
+| POST | `/api/categories` | Crea una categoría `{name, kind}` (`kind` por defecto: `expense`) |
+| PUT | `/api/categories/<id>` | Pone o quita el presupuesto mensual `{budget}` (`null` lo quita); solo en categorías de gasto |
+| DELETE | `/api/categories/<id>` | Borra una categoría (si no tiene movimientos ni plantillas recurrentes) |
+| GET | `/api/recurring?kind=expense\|income` | Lista de plantillas recurrentes (activas y pausadas) |
+| POST | `/api/recurring` | Crea una plantilla `{amount, description, category_id, day_of_month, kind, active}` (`active` por defecto: `true`); genera de una el mes actual |
+| PUT | `/api/recurring/<id>` | Edita una plantilla (mismos campos); si queda activa, pone al día lo que falte |
+| DELETE | `/api/recurring/<id>` | Borra una plantilla; los movimientos que ya generó no se borran, quedan sueltos |
+| GET | `/api/summary?month=YYYY-MM` | Gastos, ingresos y balance del mes, con desglose por categoría de ambos |
+| GET | `/api/summary/history?granularity=month&periods=6&end=YYYY-MM-DD` | Ingresos, gastos y balance por periodo (`granularity`: `day`, `week`, `month` u `year`; `periods` según el máximo de cada una: 90/52/24/10), con ceros en los periodos sin datos |
+

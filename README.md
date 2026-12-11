@@ -1,155 +1,151 @@
 # Gestor de gastos
 
-Aplicación web multiusuario para registrar ingresos y gastos, y ver cada mes tu balance, cuánto gastas por categoría y cómo evolucionan tus finanzas mes a mes.
+[![CI](https://github.com/Chogarn/gestor-gastos/actions/workflows/ci.yml/badge.svg)](https://github.com/Chogarn/gestor-gastos/actions/workflows/ci.yml)
+![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)
+![React](https://img.shields.io/badge/React-19-149eca?logo=react)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-3-000?logo=flask)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169e1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker_Compose-2496ed?logo=docker&logoColor=white)
+[![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
 
-- **Frontend:** Next.js (App Router, TypeScript, Tailwind)
-- **Backend:** Flask + SQLAlchemy + Flask-Migrate (Alembic)
-- **Base de datos:** PostgreSQL 16
-- **Orquestación:** Docker Compose
+Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, el balance, en qué categorías se va el dinero, cómo vas contra tu presupuesto y cómo evolucionan tus finanzas. Pensada para usarse cómoda desde el celular.
 
-## Arrancar con Docker
+<p align="center">
+  <img src="docs/capturas/gastos-grafico.png" alt="Gastos del mes por categoría, con gráfico circular" width="49%">
+  <img src="docs/capturas/evolucion-oscuro.png" alt="Evolución de ingresos y gastos en modo oscuro" width="49%">
+</p>
+<p align="center">
+  <img src="docs/capturas/presupuestos.png" alt="Presupuestos por categoría y gastos recurrentes" width="49%">
+  <img src="docs/capturas/movimientos-oscuro.png" alt="Lista de movimientos agrupados por día, modo oscuro" width="49%">
+</p>
+<p align="center">
+  <img src="docs/capturas/movil-resumen.png" alt="Resumen del mes en el celular" width="24%">
+  <img src="docs/capturas/movil-presupuestos.png" alt="Presupuestos en el celular" width="24%">
+</p>
 
-1. Abre Docker Desktop y espera a que el motor esté en marcha.
-2. Crea tu archivo de entorno y edítalo: cambia la contraseña de Postgres y define `SECRET_KEY`.
-   ```bash
-   cp .env.example .env
-   ```
-   Para generar una `SECRET_KEY` segura:
-   ```bash
-   python -c "import secrets; print(secrets.token_hex(32))"
-   ```
-3. Levanta todo:
-   ```bash
-   docker compose up --build
-   ```
-4. Abre http://localhost:3000 (página de inicio) y pulsa **Crear cuenta**.
+## Funcionalidades
 
-### Páginas
+- **Cuentas de usuario** con registro e inicio de sesión; cada persona solo ve sus propios datos.
+- **Gastos e ingresos** con categorías propias (separadas para gastos e ingresos), filtros por mes y categoría, edición y borrado.
+- **Resumen mensual**: balance, totales y desglose por categoría con gráfico circular.
+- **Evolución** de ingresos y gastos por día, semana, mes o año; al pulsar un punto del gráfico se filtra ese mes.
+- **Presupuestos por categoría** con barra de progreso que pasa de verde a ámbar (80 %) y a rojo al superarse.
+- **Movimientos recurrentes** (sueldo, alquiler, suscripciones…) que se generan solos cada mes, con pausa y reanudación.
+- **Perfil**: nombre, moneda de visualización (10 monedas), estadísticas y cambio de contraseña.
+- **Modo claro/oscuro** sin parpadeo al cargar, y diseño responsive con navegación inferior en el móvil.
 
-| Ruta | Qué es |
+## Stack
+
+| Capa | Tecnologías |
 | --- | --- |
-| `/` | Página de inicio con la presentación y accesos para crear cuenta o iniciar sesión (si ya hay sesión, ofrece ir al panel) |
-| `/register`, `/login` | Alta e inicio de sesión (con botón para mostrar u ocultar la contraseña) |
-| `/dashboard` | Resumen, en pestañas: balance del mes (con botones `+`/`−` debajo de Gastos/Ingresos para alta rápida; el número de Ingresos/Gastos lleva a su sección), evolución de ingresos y gastos por día/semana/mes/año, y últimos movimientos (gastos e ingresos mezclados) |
-| `/expenses` | Gastos: botón "+ Nuevo gasto" (el alta, en una ventana emergente) y, en pestañas, el gráfico circular por categoría del mes; presupuesto mensual por categoría (con barra de progreso) y, debajo, los gastos recurrentes (alta, edición, pausar/reanudar y borrado); la evolución de gastos en el tiempo; la lista completa con filtros por mes/categoría (edición y borrado); y las categorías (verlas, crearlas y borrarlas, con confirmación al borrar) |
-| `/incomes` | Ingresos: lo mismo que Gastos (mismas pestañas — en "Presupuestos" solo se ven los ingresos recurrentes, ya que el presupuesto en sí no aplica a ingresos), con sus propias categorías |
-| `/profile` | Perfil: nombre, moneda, datos de la cuenta, estadísticas y cambio de contraseña |
+| Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
+| Backend | Python 3.12, Flask 3, SQLAlchemy, Alembic (Flask-Migrate), Flask-Limiter, Gunicorn |
+| Base de datos | PostgreSQL 16 (SQLite en los tests) |
+| Infraestructura | Docker Compose, Caddy (HTTPS automático con Let's Encrypt) para producción |
+| Calidad | Pytest (134 tests), ESLint, `tsc`, GitHub Actions, Dependabot, `pip-audit` / `npm audit` |
 
-Las páginas con sesión comparten una cabecera con la navegación (Resumen · Gastos · Ingresos, centrada) y el menú de la cuenta (avatar con "Mi perfil" y "Cerrar sesión"). No hay páginas aparte para categorías, gastos/ingresos recurrentes ni presupuestos: viven como pestañas ("Categorías", "Presupuestos") dentro de `/expenses`/`/incomes`.
+## Decisiones técnicas destacadas
 
-Solo el frontend se publica (puerto 3000). El navegador llama a `/api/...` en ese mismo servidor y Next lo reenvía al backend por la red interna de Docker; así la sesión es de un único origen y el backend no queda expuesto. Para comprobar que el backend responde: http://localhost:3000/api/health.
+- **Sesiones con cookie firmada, sin tabla de sesiones ni JWT.** La cookie lleva el id de usuario, una huella del hash de la contraseña y una versión de sesión. Cambiar la contraseña invalida al instante las demás sesiones, y cerrar sesión invalida *todas* las copias de la cookie (incluida una robada), sin guardar estado en el servidor.
+- **Proxy de mismo origen.** El navegador solo habla con Next.js, que reenvía `/api/*` al backend por la red interna de Docker. El backend nunca se expone a internet y la cookie es de un único origen (`HttpOnly`, `SameSite=Lax`).
+- **Recurrentes sin scheduler.** No hay cron ni Celery: los movimientos recurrentes se generan de forma perezosa al entrar a la app (como mucho una vez al día por sesión), poniéndose al día aunque el servidor haya estado apagado varios meses. Los tests simulan el paso del tiempo inyectando la fecha.
+- **Aislamiento por usuario y sin filtrar existencia.** Todas las consultas filtran por el usuario de la sesión, y un recurso ajeno responde 404 (no 403), para no revelar que existe.
+- **Migraciones portables escritas a mano** (Alembic con `batch_alter_table` y restricciones con nombre explícito), para que funcionen igual en PostgreSQL y en SQLite.
+- **Seguridad**: contraseñas con scrypt y rechazo de contraseñas comunes, límite de intentos por cuenta, CSP y cabeceras de seguridad, contenedores sin root, dependencias fijadas y auditadas en CI, y scripts de copia de seguridad y restauración de la base de datos.
 
-### Cuentas y datos
+## Arrancar en local
 
-- Cada persona se registra con email y contraseña (mínimo 8 caracteres) y **solo ve sus propios datos**.
-- Al crear una cuenta se generan sus categorías por defecto:
-  - **Gastos:** Comida, Transporte, Hogar, Ocio, Otros.
-  - **Ingresos:** Salario, Freelance, Inversiones, Otros.
-- Los gastos solo admiten categorías de gasto y los ingresos solo de ingreso.
-- **Datos anteriores a las cuentas:** los movimientos y categorías creados antes de que existiera el login no tienen dueño. **La primera persona que se registre los reclama.** Si tienes datos así, regístrate tú primero.
-- La sesión es una cookie `HttpOnly` firmada con `SECRET_KEY` (dura 30 días). Si cambias `SECRET_KEY`, se cierran todas las sesiones.
-- Desde el perfil puedes poner un nombre (opcional), elegir tu moneda (solo cambia cómo se muestran los montos, no los convierte) y cambiar la contraseña. **Al cambiarla se cierran las sesiones abiertas en tus otros dispositivos**; la actual sigue activa.
-- **Gastos e ingresos recurrentes:** desde la sección "Recurrentes" dentro de la pestaña "Presupuestos" de `/expenses`/`/incomes` puedes definir un gasto o ingreso que se repita todos los meses (monto, categoría y día del mes). No hay ninguna tarea programada: se generan solos cada vez que entras a la app, poniendo al día incluso varios meses atrasados si estuvo un tiempo sin abrirse. Pausar una plantilla no borra nada, solo deja de generar; al reanudarla se pone al día de una vez. Editar o borrar una plantilla no toca los movimientos que ya generó, quedan como movimientos normales.
-- **Presupuestos por categoría:** desde la pestaña "Presupuestos" de `/expenses` puedes ponerle un tope mensual a cada categoría de gasto (las de ingreso no tienen). Se aplica igual todos los meses hasta que lo cambies; la barra pasa de verde a ámbar (80%) y a rojo al superarlo.
-- **Borrar una categoría** pide confirmación antes de hacerlo; si tiene movimientos asociados, el servidor rechaza el borrado.
-- Los datos viven en el volumen `pgdata`, así que sobreviven a `docker compose down`. Para borrarlos: `docker compose down -v`.
-
-## Tests del backend
+Requisitos: Docker Desktop (o Docker Engine con Compose).
 
 ```bash
-docker compose run --rm --no-deps backend pytest
+cp .env.example .env
+# Edita .env: cambia POSTGRES_PASSWORD y define SECRET_KEY, por ejemplo con:
+#   python -c "import secrets; print(secrets.token_hex(32))"
+docker compose up --build
 ```
 
-## Desarrollo sin Docker
+Abre http://localhost:3000 y pulsa **Crear cuenta**.
 
-Backend (usa SQLite si no defines `DATABASE_URL`; `SECRET_KEY` es obligatoria):
+**Datos de ejemplo:** con el stack en marcha, `python scripts/datos_demo.py` crea una cuenta de demostración con seis meses de movimientos, presupuestos y recurrentes (es lo que se ve en las capturas). Imprime al final el email y la contraseña para entrar.
+
+### Tests y verificaciones
+
+```bash
+docker compose run --rm --no-deps backend pytest   # backend contra PostgreSQL
+cd frontend && npm run lint && npx tsc --noEmit    # frontend
+```
+
+El backend también se puede probar sin Docker (usa SQLite):
 
 ```bash
 cd backend
-python -m venv .venv
-.venv/Scripts/pip install -r requirements.txt   # en Linux/Mac: .venv/bin/pip
-export SECRET_KEY=una-clave-de-desarrollo        # en PowerShell: $env:SECRET_KEY = "..."
-flask --app wsgi db upgrade
-flask --app wsgi run --port 5000
+python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # Linux/Mac: .venv/bin/pip
+SECRET_KEY=x .venv/Scripts/python -m pytest -q
 ```
 
-Frontend (reenvía `/api/*` a `http://localhost:5000`; cámbialo con `BACKEND_URL`):
+### Desarrollo sin Docker
 
 ```bash
+# Backend (SQLite si no defines DATABASE_URL)
+cd backend
+export SECRET_KEY=una-clave-de-desarrollo        # PowerShell: $env:SECRET_KEY = "..."
+flask --app wsgi db upgrade
+flask --app wsgi run --port 5000
+
+# Frontend (reenvía /api/* a http://localhost:5000; cámbialo con BACKEND_URL)
 cd frontend
 npm install
 npm run dev
 ```
 
-## API
-
-Todas las rutas, salvo `/api/health`, `/api/auth/register` y `/api/auth/login`, requieren sesión (si no, responden 401). Un recurso de otro usuario responde 404.
-
-| Método | Ruta | Descripción |
-| --- | --- | --- |
-| GET | `/api/health` | Estado del servicio |
-| POST | `/api/auth/register` | Crea una cuenta `{email, password}` e inicia sesión |
-| POST | `/api/auth/login` | Inicia sesión `{email, password}` |
-| POST | `/api/auth/logout` | Cierra la sesión |
-| GET | `/api/auth/me` | Usuario de la sesión actual `{id, email, name, created_at}` |
-| GET | `/api/profile` | Perfil del usuario con estadísticas (`stats`: gastos, ingresos y categorías) |
-| PATCH | `/api/profile` | Actualiza el nombre y/o la moneda `{name, currency}` (nombre vacío = sin nombre; `currency` es opcional, si no se manda no se toca) |
-| PUT | `/api/profile/password` | Cambia la contraseña `{current_password, new_password}`; cierra las demás sesiones |
-| GET | `/api/expenses?month=YYYY-MM&category_id=N&limit=N` | Lista de gastos, más recientes primero (filtros opcionales; `limit` de 1 a 100) |
-| POST | `/api/expenses` | Crea un gasto `{amount, description, date, category_id}` |
-| PUT | `/api/expenses/<id>` | Edita un gasto |
-| DELETE | `/api/expenses/<id>` | Borra un gasto |
-| GET | `/api/incomes?month=YYYY-MM&category_id=N&limit=N` | Lista de ingresos, más recientes primero (filtros opcionales; `limit` de 1 a 100) |
-| POST | `/api/incomes` | Crea un ingreso `{amount, description, date, category_id}` |
-| PUT | `/api/incomes/<id>` | Edita un ingreso |
-| DELETE | `/api/incomes/<id>` | Borra un ingreso |
-| GET | `/api/categories?kind=expense\|income` | Lista de categorías (filtro opcional por tipo) |
-| POST | `/api/categories` | Crea una categoría `{name, kind}` (`kind` por defecto: `expense`) |
-| PUT | `/api/categories/<id>` | Pone o quita el presupuesto mensual `{budget}` (`null` lo quita); solo en categorías de gasto |
-| DELETE | `/api/categories/<id>` | Borra una categoría (si no tiene movimientos ni plantillas recurrentes) |
-| GET | `/api/recurring?kind=expense\|income` | Lista de plantillas recurrentes (activas y pausadas) |
-| POST | `/api/recurring` | Crea una plantilla `{amount, description, category_id, day_of_month, kind, active}` (`active` por defecto: `true`); genera de una el mes actual |
-| PUT | `/api/recurring/<id>` | Edita una plantilla (mismos campos); si queda activa, pone al día lo que falte |
-| DELETE | `/api/recurring/<id>` | Borra una plantilla; los movimientos que ya generó no se borran, quedan sueltos |
-| GET | `/api/summary?month=YYYY-MM` | Gastos, ingresos y balance del mes, con desglose por categoría de ambos |
-| GET | `/api/summary/history?granularity=month&periods=6&end=YYYY-MM-DD` | Ingresos, gastos y balance por periodo (`granularity`: `day`, `week`, `month` u `year`; `periods` según el máximo de cada una: 90/52/24/10), con ceros en los periodos sin datos |
-
-## Configuración
-
-Archivo `.env` (ver `.env.example`):
-
-- `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`: credenciales de la base de datos.
-- `SECRET_KEY` (obligatoria): firma las cookies de sesión. Larga, aleatoria y secreta.
-- `SESSION_COOKIE_SECURE`: ponlo en `true` cuando sirvas la app por HTTPS.
-
-Otras variables:
-
-- `BACKEND_URL` (build arg del frontend, ver `docker-compose.yml`): dirección interna del backend a la que Next reenvía `/api/*`.
-
-La moneda para mostrar importes no se configura acá: cada usuario la elige desde su perfil (por defecto `USD`).
-
-## Tema (claro / oscuro)
-
-El botón ☀️/🌙 de la cabecera (`frontend/components/ThemeToggle.tsx`) cambia entre modo claro y oscuro y lo recuerda (`localStorage`). Si nunca lo tocaste, arranca según el tema del sistema. Solo está visible en las páginas con sesión; `/`, `/login` y `/register` respetan igual la preferencia guardada, pero no tienen el botón.
-
-## Seguridad: qué hay y qué falta
-
-Incluido: contraseñas con hash (scrypt), cookie de sesión `HttpOnly` + `SameSite=Lax`, la API solo acepta JSON (frena CSRF), datos filtrados por usuario en todas las consultas, límite de intentos de acceso y de cambio de contraseña (10 por minuto por cuenta) y sesiones que dejan de valer al cambiar la contraseña.
-
-Ten en cuenta antes de publicarla en internet:
-
-- **Usa HTTPS** (con un proxy inverso como Caddy o nginx delante) y activa `SESSION_COOKIE_SECURE=true`.
-- El límite de intentos es **por cuenta, no por IP**: el proxy de Next no añade `X-Forwarded-For`, así que el backend no ve la IP real del visitante. Con un proxy inverso que sí la sobrescriba, se puede activar `TRUSTED_PROXIES=1` en el backend y limitar también por IP.
-- No incluye verificación de email ni recuperación de contraseña (necesitan enviar correos).
-
 ## Estructura
 
 ```
-backend/    API Flask (app/, migrations/, tests/)
-frontend/   Next.js (app/, components/, lib/)
-docker-compose.yml
+backend/        API Flask
+  app/          modelos, rutas (blueprints), autenticación, generación de recurrentes
+  migrations/   migraciones de Alembic
+  tests/        tests de pytest
+frontend/       Next.js
+  app/          rutas (App Router); (app)/ agrupa las páginas con sesión
+  components/   componentes de interfaz
+  lib/          cliente de la API, formato de moneda, contexto de usuario
+deploy/         Caddyfile e instrucciones de despliegue con HTTPS
+scripts/        copias de seguridad, restauración y datos de ejemplo
+docs/           referencia de la API y capturas
 ```
 
-## Siguientes pasos posibles
+## Más documentación
 
-Exportar a CSV, recuperación de contraseña.
+- [Referencia de la API](docs/API.md): todas las rutas, parámetros y respuestas.
+- [Despliegue con HTTPS](deploy/README.md): servidor con Caddy y certificado automático.
+- **Copias de seguridad:** `scripts/backup.sh` vuelca la base de datos comprimida (opcionalmente cifrada con gpg) y borra las antiguas; `scripts/restore.sh <archivo>` la restaura (sobrescribe la base de datos, pide confirmación).
+
+## Cómo funciona por dentro
+
+- **Cuentas:** al registrarse se crean las categorías por defecto (Comida, Transporte, Hogar, Ocio, Otros; Salario, Freelance, Inversiones, Otros). La sesión dura 30 días; cambiar `SECRET_KEY` cierra todas las sesiones.
+- **Moneda:** cada usuario elige la suya desde el perfil; solo cambia cómo se muestran los importes, no los convierte.
+- **Recurrentes:** pausar una plantilla deja de generar sin borrar nada; al reanudarla se pone al día de una vez. Editar o borrar una plantilla no toca los movimientos que ya generó.
+- **Categorías:** borrar una pide confirmación, y el servidor lo rechaza si tiene movimientos o plantillas asociadas.
+- **Datos:** viven en el volumen `pgdata` y sobreviven a `docker compose down` (`docker compose down -v` los borra).
+
+## Configuración
+
+Variables del archivo `.env` (ver `.env.example`):
+
+- `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`: credenciales de la base de datos.
+- `SECRET_KEY` (obligatoria): firma las cookies de sesión.
+- `SESSION_COOKIE_SECURE`: `true` cuando la app se sirve por HTTPS (en producción se fuerza).
+- `DOMAIN`: dominio público, solo para `docker-compose.prod.yml`.
+
+`BACKEND_URL` es un argumento de *build* del frontend (ver `docker-compose.yml`): cambiarlo requiere reconstruir la imagen.
+
+## Limitaciones conocidas y siguientes pasos
+
+- No hay verificación de email ni recuperación de contraseña (requieren enviar correos).
+- El límite de intentos de acceso es por cuenta, no por IP: el proxy de Next.js no reenvía la IP real del visitante.
+- Ideas pendientes: exportar a CSV, recuperación de contraseña por email.
+
+## Licencia
+
+[MIT](LICENSE)

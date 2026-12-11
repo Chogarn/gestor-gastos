@@ -53,9 +53,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             miden lo mismo. Las columnas de los costados son `1fr` (iguales entre sí) y la
             del medio es `auto` (del ancho del contenido), así el medio siempre queda
             centrado sin importar cuánto midan logo/cuenta. En pantallas angostas la
-            navegación baja a su propia fila, también centrada. */}
-        <div className="mx-auto grid w-full max-w-6xl grid-cols-2 items-center gap-x-6 gap-y-2 px-6 py-3 sm:grid-cols-[1fr_auto_1fr]">
-          <Link href="/dashboard" className="flex items-center gap-2 text-lg font-semibold">
+            navegación baja a su propia fila, también centrada, y la cuenta usa solo el ancho que
+            necesita (`auto`) para dejarle al logo el resto sin que se parta en dos líneas. */}
+        <div className="mx-auto grid w-full max-w-6xl grid-cols-[1fr_auto] items-center gap-x-6 gap-y-2 px-6 py-3 sm:grid-cols-[1fr_auto_1fr]">
+          {/* whitespace-nowrap: en un móvil de 390px el nombre se partía en dos líneas */}
+          <Link href="/dashboard" className="flex items-center gap-2 whitespace-nowrap text-lg font-semibold">
             <span
               aria-hidden="true"
               className="flex size-8 items-center justify-center rounded-lg bg-emerald-600 text-white"
