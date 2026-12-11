@@ -26,7 +26,7 @@ Todas las rutas, salvo `/api/health`, `/api/auth/register` y `/api/auth/login`, 
 | DELETE | `/api/incomes/<id>` | Borra un ingreso |
 | GET | `/api/categories?kind=expense\|income` | Lista de categorías (filtro opcional por tipo) |
 | POST | `/api/categories` | Crea una categoría `{name, kind}` (`kind` por defecto: `expense`) |
-| PUT | `/api/categories/<id>` | Pone o quita el presupuesto mensual `{budget}` (`null` lo quita); solo en categorías de gasto |
+| PUT | `/api/categories/<id>` | Edita `{name}` y/o `{budget}`: solo cambia lo que venga. `budget` pone o quita (`null`) el presupuesto mensual, solo en categorías de gasto; un `name` repetido del mismo tipo da 409 |
 | DELETE | `/api/categories/<id>` | Borra una categoría (si no tiene movimientos ni plantillas recurrentes) |
 | GET | `/api/recurring?kind=expense\|income` | Lista de plantillas recurrentes (activas y pausadas) |
 | POST | `/api/recurring` | Crea una plantilla `{amount, description, category_id, day_of_month, kind, active}` (`active` por defecto: `true`); genera de una el mes actual |
