@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, request
 
 from .. import db
+from ..accounts import resolve_account
 from ..auth import current_user_id, get_owned_or_404, require_login
 from ..filters import filtered_transactions
 from ..models import INCOME, Category, Income
@@ -31,6 +32,7 @@ def list_incomes():
 def create_income():
     fields = validate_transaction(request.get_json(silent=True))
     _check_category(fields["category_id"])
+    fields["account_id"] = resolve_account(fields["account_id"])
     income = Income(user_id=current_user_id(), **fields)
     db.session.add(income)
     db.session.commit()
@@ -42,6 +44,7 @@ def update_income(income_id):
     income = get_owned_or_404(Income, income_id)
     fields = validate_transaction(request.get_json(silent=True))
     _check_category(fields["category_id"])
+    fields["account_id"] = resolve_account(fields["account_id"])
     for key, value in fields.items():
         setattr(income, key, value)
     db.session.commit()

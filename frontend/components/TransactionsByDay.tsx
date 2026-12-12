@@ -9,6 +9,8 @@ type Props = {
   emptyText: string;
   /** Color del monto (verde para ingresos, rojo para gastos) */
   amountClass: string;
+  /** Mostrar la cuenta de cada movimiento (solo tiene sentido con más de una cuenta) */
+  showAccount?: boolean;
   onEdit: (item: Transaction) => void;
   onDelete: (item: Transaction) => void;
 };
@@ -19,6 +21,7 @@ export default function TransactionsByDay({
   items,
   emptyText,
   amountClass,
+  showAccount = false,
   onEdit,
   onDelete,
 }: Props) {
@@ -51,7 +54,10 @@ export default function TransactionsByDay({
                 <li key={t.id} className="flex items-center justify-between gap-4 py-2.5">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{t.category}</p>
-                    <p className="truncate text-xs text-zinc-500">{t.description}</p>
+                    <p className="truncate text-xs text-zinc-500">
+                      {t.description}
+                      {showAccount && <> · {t.account}</>}
+                    </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
                     <span className={`mr-2 text-sm font-medium tabular-nums ${amountClass}`}>

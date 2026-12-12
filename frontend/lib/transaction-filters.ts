@@ -12,6 +12,8 @@ export type TransactionFilters = {
   dateTo: string;
   minAmount: string;
   maxAmount: string;
+  /** 0 = todas las cuentas */
+  accountId: number;
 };
 
 export const EMPTY_FILTERS: TransactionFilters = {
@@ -21,11 +23,15 @@ export const EMPTY_FILTERS: TransactionFilters = {
   dateTo: "",
   minAmount: "",
   maxAmount: "",
+  accountId: 0,
 };
 
 /** Cuántos filtros del panel "Filtros" están puestos (la búsqueda de texto va aparte, a la vista) */
 export const activePanelFilters = (f: TransactionFilters) =>
-  (f.period !== "month" ? 1 : 0) + (f.minAmount ? 1 : 0) + (f.maxAmount ? 1 : 0);
+  (f.period !== "month" ? 1 : 0) +
+  (f.minAmount ? 1 : 0) +
+  (f.maxAmount ? 1 : 0) +
+  (f.accountId ? 1 : 0);
 
 export const hasAnyFilter = (f: TransactionFilters) =>
   f.q.trim() !== "" || activePanelFilters(f) > 0;
@@ -39,5 +45,6 @@ export function toListOptions(f: TransactionFilters, month: string): ListOptions
     q: f.q.trim() || undefined,
     minAmount: f.minAmount || undefined,
     maxAmount: f.maxAmount || undefined,
+    accountId: f.accountId || undefined,
   };
 }

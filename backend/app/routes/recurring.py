@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, request
 
 from .. import db
+from ..accounts import resolve_account
 from ..auth import current_user_id, get_owned_or_404, require_login
 from ..models import EXPENSE, KINDS, Category, Expense, Income, RecurringTransaction
 from ..recurring import generate_for_template
@@ -37,6 +38,7 @@ def list_recurring():
 def create_recurring():
     fields = validate_recurring(request.get_json(silent=True))
     _check_category(fields["category_id"], fields["kind"])
+    fields["account_id"] = resolve_account(fields["account_id"])
     template = RecurringTransaction(user_id=current_user_id(), **fields)
     db.session.add(template)
     db.session.flush()  # necesita el id antes de generar sus movimientos
@@ -50,6 +52,7 @@ def update_recurring(recurring_id):
     template = get_owned_or_404(RecurringTransaction, recurring_id)
     fields = validate_recurring(request.get_json(silent=True))
     _check_category(fields["category_id"], fields["kind"])
+    fields["account_id"] = resolve_account(fields["account_id"])
     for key, value in fields.items():
         setattr(template, key, value)
     generate_for_template(template)

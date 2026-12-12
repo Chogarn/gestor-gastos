@@ -31,6 +31,7 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
 - **Resumen mensual**: balance con comparación contra el mes anterior, totales y desglose por categoría con gráfico circular.
 - **Evolución** de ingresos y gastos por día, semana, mes o año; al pulsar un punto del gráfico se filtra ese mes.
 - **Presupuestos por categoría** con barra de progreso que pasa de verde a ámbar (80 %) y a rojo al superarse.
+- **Cuentas** (efectivo, banco, tarjeta, billetera virtual) con saldo propio, y **transferencias** entre ellas que no cuentan como gasto ni ingreso.
 - **Movimientos recurrentes** (sueldo, alquiler, suscripciones…) que se generan solos cada mes, con pausa y reanudación.
 - **Perfil**: nombre, moneda de visualización (10 monedas), estadísticas y cambio de contraseña.
 - **Modo claro/oscuro** sin parpadeo al cargar, y diseño responsive con navegación inferior en el móvil.
@@ -123,7 +124,7 @@ docs/           referencia de la API y capturas
 
 ## Cómo funciona por dentro
 
-- **Cuentas:** al registrarse se crean las categorías por defecto (Comida, Transporte, Hogar, Ocio, Otros; Salario, Freelance, Inversiones, Otros). La sesión dura 30 días; cambiar `SECRET_KEY` cierra todas las sesiones.
+- **Cuentas de usuario:** al registrarse se crean las categorías por defecto (Comida, Transporte, Hogar, Ocio, Otros; Salario, Freelance, Inversiones, Otros) y una cuenta "Cuenta principal". La sesión dura 30 días; cambiar `SECRET_KEY` cierra todas las sesiones.
 - **Moneda:** cada usuario elige la suya desde el perfil; solo cambia cómo se muestran los importes, no los convierte.
 - **Recurrentes:** pausar una plantilla deja de generar sin borrar nada; al reanudarla se pone al día de una vez. Editar o borrar una plantilla no toca los movimientos que ya generó.
 - **Categorías:** borrar una pide confirmación, y el servidor lo rechaza si tiene movimientos o plantillas asociadas.

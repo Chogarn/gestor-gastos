@@ -1,6 +1,7 @@
 "use client";
 
 import { Category, Transaction, TransactionInput, api, isUnauthorized } from "@/lib/api";
+import { useAccounts } from "@/lib/accounts";
 import { VIEWS, View } from "@/lib/views";
 import Modal from "./Modal";
 import TransactionForm from "./TransactionForm";
@@ -28,6 +29,7 @@ export default function TransactionModal({
 }: Props) {
   const config = VIEWS[view];
   const resource = api[view];
+  const accounts = useAccounts();
 
   async function save(data: TransactionInput) {
     try {
@@ -45,13 +47,18 @@ export default function TransactionModal({
 
   return (
     <Modal title={editing ? config.editTitle : config.newTitle} onClose={onClose}>
-      <TransactionForm
-        noun={config.noun}
-        categories={categories}
-        editing={editing}
-        onSubmit={save}
-        onCancel={onClose}
-      />
+      {accounts === null ? (
+        <p className="text-sm text-zinc-500">Cargando…</p>
+      ) : (
+        <TransactionForm
+          noun={config.noun}
+          categories={categories}
+          accounts={accounts}
+          editing={editing}
+          onSubmit={save}
+          onCancel={onClose}
+        />
+      )}
     </Modal>
   );
 }

@@ -13,6 +13,7 @@ const NAV = [
   { href: "/dashboard", label: "Resumen" },
   { href: VIEWS.expenses.href, label: "Gastos" },
   { href: VIEWS.incomes.href, label: "Ingresos" },
+  { href: "/accounts", label: "Cuentas" },
 ];
 
 /**

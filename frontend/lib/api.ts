@@ -34,9 +34,15 @@ export type Transaction = {
   date: string;
   category_id: number;
   category: string;
+  account_id: number;
+  /** Nombre de la cuenta */
+  account: string;
 };
 
-export type TransactionInput = Omit<Transaction, "id" | "category">;
+/** `account_id` opcional: sin él, el backend usa la cuenta más antigua del usuario */
+export type TransactionInput = Omit<Transaction, "id" | "category" | "account" | "account_id"> & {
+  account_id?: number;
+};
 
 export type Expense = Transaction;
 export type Income = Transaction;
@@ -52,9 +58,43 @@ export type RecurringTransaction = {
   /** 1 a 31; en meses más cortos se ajusta al último día */
   day_of_month: number;
   active: boolean;
+  /** Cuenta donde se cargan los movimientos que genera */
+  account_id: number;
+  account: string;
 };
 
-export type RecurringInput = Omit<RecurringTransaction, "id" | "category">;
+export type RecurringInput = Omit<
+  RecurringTransaction,
+  "id" | "category" | "account" | "account_id"
+> & { account_id?: number };
+
+export type AccountKind = "cash" | "bank" | "card" | "wallet" | "other";
+
+/** Efectivo, banco, tarjeta... El saldo lo calcula el backend (no se guarda). */
+export type Account = {
+  id: number;
+  name: string;
+  kind: AccountKind;
+  initial_balance: string;
+  /** Saldo inicial + ingresos - gastos + transferencias recibidas - enviadas */
+  balance: string;
+};
+
+export type AccountInput = { name: string; kind: AccountKind; initial_balance: string };
+
+/** Plata que pasa de una cuenta a otra: no es gasto ni ingreso */
+export type Transfer = {
+  id: number;
+  from_account_id: number;
+  from_account: string;
+  to_account_id: number;
+  to_account: string;
+  amount: string;
+  description: string;
+  date: string;
+};
+
+export type TransferInput = Omit<Transfer, "id" | "from_account" | "to_account">;
 
 export type CategoryTotal = { category_id: number; category: string; total: string };
 
@@ -112,6 +152,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export type ListOptions = {
   month?: string;
   categoryId?: number;
+  accountId?: number;
   limit?: number;
   /** Texto a buscar en la descripción o el nombre de la categoría */
   q?: string;
@@ -134,6 +175,7 @@ function transactionsApi(path: "/expenses" | "/incomes") {
       const params = new URLSearchParams();
       if (opts.month) params.set("month", opts.month);
       if (opts.categoryId) params.set("category_id", String(opts.categoryId));
+      if (opts.accountId) params.set("account_id", String(opts.accountId));
       if (opts.limit) params.set("limit", String(opts.limit));
       if (opts.q) params.set("q", opts.q);
       if (opts.dateFrom) params.set("date_from", opts.dateFrom);
@@ -203,6 +245,24 @@ export const api = {
         body: JSON.stringify(data),
       }),
     remove: (id: number) => request<void>(`/recurring/${id}`, { method: "DELETE" }),
+  },
+
+  accounts: {
+    list: () => request<Account[]>("/accounts"),
+    create: (data: AccountInput) =>
+      request<Account>("/accounts", { method: "POST", body: JSON.stringify(data) }),
+    update: (id: number, data: Partial<AccountInput>) =>
+      request<Account>(`/accounts/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+    remove: (id: number) => request<void>(`/accounts/${id}`, { method: "DELETE" }),
+  },
+
+  transfers: {
+    list: () => request<Transfer[]>("/transfers"),
+    create: (data: TransferInput) =>
+      request<Transfer>("/transfers", { method: "POST", body: JSON.stringify(data) }),
+    update: (id: number, data: TransferInput) =>
+      request<Transfer>(`/transfers/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+    remove: (id: number) => request<void>(`/transfers/${id}`, { method: "DELETE" }),
   },
 
   summary: (month: string) => request<Summary>(`/summary?month=${month}`),

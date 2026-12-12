@@ -16,12 +16,12 @@ Todas las rutas, salvo `/api/health`, `/api/auth/register` y `/api/auth/login`, 
 | GET | `/api/profile` | Perfil del usuario con estadísticas (`stats`: gastos, ingresos y categorías) |
 | PATCH | `/api/profile` | Actualiza el nombre y/o la moneda `{name, currency}` (nombre vacío = sin nombre; `currency` es opcional, si no se manda no se toca) |
 | PUT | `/api/profile/password` | Cambia la contraseña `{current_password, new_password}`; cierra las demás sesiones |
-| GET | `/api/expenses?month=YYYY-MM&category_id=N&limit=N&q=texto&date_from=YYYY-MM-DD&date_to=YYYY-MM-DD&min_amount=N&max_amount=N` | Lista de gastos, más recientes primero. Filtros opcionales y combinables: `q` busca en la descripción y el nombre de la categoría (sin distinguir mayúsculas, máx. 100 caracteres); fechas y montos incluyen ambos extremos; `limit` de 1 a 100. Un filtro inválido da 400 con todos los errores juntos |
-| POST | `/api/expenses` | Crea un gasto `{amount, description, date, category_id}` |
+| GET | `/api/expenses?month=YYYY-MM&category_id=N&account_id=N&limit=N&q=texto&date_from=YYYY-MM-DD&date_to=YYYY-MM-DD&min_amount=N&max_amount=N` | Lista de gastos, más recientes primero. Filtros opcionales y combinables: `q` busca en la descripción y el nombre de la categoría (sin distinguir mayúsculas, máx. 100 caracteres); fechas y montos incluyen ambos extremos; `limit` de 1 a 100. Un filtro inválido da 400 con todos los errores juntos |
+| POST | `/api/expenses` | Crea un gasto `{amount, description, date, category_id, account_id}` (`account_id` opcional: sin él va a la cuenta más antigua del usuario) |
 | PUT | `/api/expenses/<id>` | Edita un gasto |
 | DELETE | `/api/expenses/<id>` | Borra un gasto |
-| GET | `/api/incomes?month=YYYY-MM&category_id=N&limit=N&q=texto&date_from=YYYY-MM-DD&date_to=YYYY-MM-DD&min_amount=N&max_amount=N` | Lista de ingresos, más recientes primero. Filtros opcionales y combinables: `q` busca en la descripción y el nombre de la categoría (sin distinguir mayúsculas, máx. 100 caracteres); fechas y montos incluyen ambos extremos; `limit` de 1 a 100. Un filtro inválido da 400 con todos los errores juntos |
-| POST | `/api/incomes` | Crea un ingreso `{amount, description, date, category_id}` |
+| GET | `/api/incomes?month=YYYY-MM&category_id=N&account_id=N&limit=N&q=texto&date_from=YYYY-MM-DD&date_to=YYYY-MM-DD&min_amount=N&max_amount=N` | Lista de ingresos, más recientes primero. Filtros opcionales y combinables: `q` busca en la descripción y el nombre de la categoría (sin distinguir mayúsculas, máx. 100 caracteres); fechas y montos incluyen ambos extremos; `limit` de 1 a 100. Un filtro inválido da 400 con todos los errores juntos |
+| POST | `/api/incomes` | Crea un ingreso `{amount, description, date, category_id, account_id}` (`account_id` opcional, igual que en gastos) |
 | PUT | `/api/incomes/<id>` | Edita un ingreso |
 | DELETE | `/api/incomes/<id>` | Borra un ingreso |
 | GET | `/api/categories?kind=expense\|income` | Lista de categorías (filtro opcional por tipo) |
@@ -29,9 +29,17 @@ Todas las rutas, salvo `/api/health`, `/api/auth/register` y `/api/auth/login`, 
 | PUT | `/api/categories/<id>` | Edita `{name}` y/o `{budget}`: solo cambia lo que venga. `budget` pone o quita (`null`) el presupuesto mensual, solo en categorías de gasto; un `name` repetido del mismo tipo da 409 |
 | DELETE | `/api/categories/<id>` | Borra una categoría (si no tiene movimientos ni plantillas recurrentes) |
 | GET | `/api/recurring?kind=expense\|income` | Lista de plantillas recurrentes (activas y pausadas) |
-| POST | `/api/recurring` | Crea una plantilla `{amount, description, category_id, day_of_month, kind, active}` (`active` por defecto: `true`); genera de una el mes actual |
+| POST | `/api/recurring` | Crea una plantilla `{amount, description, category_id, day_of_month, kind, active, account_id}` (`active` por defecto: `true`; `account_id` opcional, es la cuenta donde se cargan los movimientos que genera); genera de una el mes actual |
 | PUT | `/api/recurring/<id>` | Edita una plantilla (mismos campos); si queda activa, pone al día lo que falte |
 | DELETE | `/api/recurring/<id>` | Borra una plantilla; los movimientos que ya generó no se borran, quedan sueltos |
+| GET | `/api/accounts` | Cuentas del usuario (efectivo, banco, tarjeta…) con su saldo: saldo inicial + ingresos - gastos + transferencias recibidas - enviadas |
+| POST | `/api/accounts` | Crea una cuenta `{name, kind, initial_balance}` (`kind`: `cash`, `bank`, `card`, `wallet` u `other`; `initial_balance` puede ser negativo); un nombre repetido da 409 |
+| PUT | `/api/accounts/<id>` | Edita `{name}`, `{kind}` y/o `{initial_balance}`: solo cambia lo que venga |
+| DELETE | `/api/accounts/<id>` | Borra una cuenta; 409 si es la única o si tiene movimientos, plantillas o transferencias |
+| GET | `/api/transfers?month=YYYY-MM&account_id=N` | Transferencias entre cuentas, más recientes primero (filtros opcionales; `account_id` = origen o destino) |
+| POST | `/api/transfers` | Crea una transferencia `{from_account_id, to_account_id, amount, date, description}` (descripción opcional, por defecto "Transferencia"); no cuenta como gasto ni ingreso |
+| PUT | `/api/transfers/<id>` | Edita una transferencia (mismos campos) |
+| DELETE | `/api/transfers/<id>` | Borra una transferencia |
 | GET | `/api/summary?month=YYYY-MM` | Gastos, ingresos y balance del mes, con desglose por categoría de ambos |
 | GET | `/api/summary/history?granularity=month&periods=6&end=YYYY-MM-DD` | Ingresos, gastos y balance por periodo (`granularity`: `day`, `week`, `month` u `year`; `periods` según el máximo de cada una: 90/52/24/10), con ceros en los periodos sin datos |
 

@@ -4,7 +4,7 @@ import pytest
 from helpers import PASSWORD, cat, login, new_expense, new_income, register
 
 from app import create_app, db
-from app.models import Category, Expense, Income, User
+from app.models import Account, Category, Expense, Income, User
 
 
 def test_register_starts_session_with_default_categories(app):
@@ -185,7 +185,9 @@ def test_each_user_has_own_category_names(client, other_client):
 def test_first_user_claims_pre_existing_data(app):
     # Datos creados antes de que existieran las cuentas (user_id vacío)
     legacy_category = Category(name="Antigua", kind="expense")
-    db.session.add(legacy_category)
+    # La migración de cuentas le crea una cuenta sin dueño a los datos sin dueño
+    legacy_account = Account(name="Cuenta principal")
+    db.session.add_all([legacy_category, legacy_account])
     db.session.flush()
     db.session.add(
         Expense(
@@ -193,6 +195,7 @@ def test_first_user_claims_pre_existing_data(app):
             description="Gasto antiguo",
             date=date(2026, 9, 1),
             category_id=legacy_category.id,
+            account_id=legacy_account.id,
         )
     )
     db.session.commit()
@@ -208,6 +211,9 @@ def test_first_user_claims_pre_existing_data(app):
     assert "Antigua" not in {c["name"] for c in second.get("/api/categories").json}
     assert Expense.query.filter(Expense.user_id.is_(None)).count() == 0
     assert Income.query.filter(Income.user_id.is_(None)).count() == 0
+    # La primera reclama la cuenta sin dueño (y no recibe otra); la segunda recibe la suya
+    assert [a["id"] for a in first.get("/api/accounts").json] == [legacy_account.id]
+    assert [a["name"] for a in second.get("/api/accounts").json] == ["Cuenta principal"]
 
 
 def test_login_is_rate_limited_per_account():

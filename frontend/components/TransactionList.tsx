@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Category, Transaction } from "@/lib/api";
+import { Account, Category, Transaction } from "@/lib/api";
 import { formatMonth } from "@/lib/dates";
 import {
   EMPTY_FILTERS,
@@ -16,6 +16,8 @@ type Props = {
   items: Transaction[];
   /** Categorías del mismo tipo que la lista (para el filtro) */
   categories: Category[];
+  /** Cuentas del usuario: con más de una se muestran en cada fila y se puede filtrar */
+  accounts: Account[];
   filter: number;
   onFilterChange: (categoryId: number) => void;
   /** Búsqueda, período y montos (ver `lib/transaction-filters.ts`) */
@@ -39,6 +41,7 @@ export default function TransactionList({
   emptyText,
   items,
   categories,
+  accounts,
   filter,
   onFilterChange,
   filters,
@@ -144,7 +147,24 @@ export default function TransactionList({
               </label>
             </>
           )}
-          <label className={`${labelClass} ${filters.period === "range" ? "" : "sm:col-start-1"}`}>
+          {accounts.length > 1 && (
+            <label className={`${labelClass} col-span-2`}>
+              Cuenta
+              <select
+                value={filters.accountId}
+                onChange={(e) => set({ accountId: Number(e.target.value) })}
+                className={fieldClass}
+              >
+                <option value={0}>Todas las cuentas</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label className={labelClass}>
             Monto mínimo
             <input
               type="number"
@@ -205,6 +225,7 @@ export default function TransactionList({
         items={items}
         emptyText={filtering ? "Ningún movimiento coincide con la búsqueda." : emptyText}
         amountClass={amountClass}
+        showAccount={accounts.length > 1}
         onEdit={onEdit}
         onDelete={onDelete}
       />

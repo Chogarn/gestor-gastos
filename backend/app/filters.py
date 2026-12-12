@@ -50,7 +50,7 @@ def _like_pattern(text):
 def filtered_transactions(model, args):
     """Query de `model` (Expense o Income) del usuario actual, con los filtros de `args`:
 
-    - `month=YYYY-MM`, `category_id=N`, `limit=N` (los de siempre)
+    - `month=YYYY-MM`, `category_id=N`, `limit=N` (los de siempre), `account_id=N`
     - `q=texto`: busca en la descripción y en el nombre de la categoría, sin distinguir
       mayúsculas (no ignora tildes: "panaderia" no encuentra "Panadería")
     - `date_from`/`date_to=YYYY-MM-DD`: rango de fechas, ambos extremos incluidos
@@ -68,6 +68,9 @@ def filtered_transactions(model, args):
 
     if category_id := args.get("category_id", type=int):
         query = query.filter(model.category_id == category_id)
+
+    if account_id := args.get("account_id", type=int):
+        query = query.filter(model.account_id == account_id)
 
     q = (args.get("q") or "").strip()
     if len(q) > MAX_SEARCH:

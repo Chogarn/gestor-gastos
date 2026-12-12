@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { ApiError, Category, Transaction, TransactionInput } from "@/lib/api";
+import { Account, ApiError, Category, Transaction, TransactionInput } from "@/lib/api";
 import { todayISO } from "@/lib/dates";
+import AccountSelect from "./AccountSelect";
 
 type Props = {
   /** Sustantivo para los textos del botón: "gasto" o "ingreso". */
   noun: string;
   categories: Category[];
+  accounts: Account[];
   editing: Transaction | null;
   onSubmit: (data: TransactionInput) => Promise<void>;
   onCancel: () => void;
@@ -19,6 +21,7 @@ const inputClass =
 export default function TransactionForm({
   noun,
   categories,
+  accounts,
   editing,
   onSubmit,
   onCancel,
@@ -38,6 +41,7 @@ export default function TransactionForm({
         description: String(data.get("description")),
         date: String(data.get("date")),
         category_id: Number(data.get("category_id")),
+        account_id: Number(data.get("account_id")) || undefined,
       });
       if (!editing) form.reset();
     } catch (err) {
@@ -54,9 +58,12 @@ export default function TransactionForm({
       onSubmit={handleSubmit}
       className="grid gap-3 sm:grid-cols-2"
     >
+      {/* autoFocus: el formulario se monta recién cuando cargan las cuentas, después de que
+          Modal.tsx ya intentó enfocar su primer campo (y no había ninguno todavía) */}
       <input
         name="description"
         placeholder="Descripción"
+        autoFocus
         required
         maxLength={200}
         defaultValue={editing?.description}
@@ -83,7 +90,8 @@ export default function TransactionForm({
         name="category_id"
         required
         defaultValue={editing?.category_id}
-        className={`${inputClass} sm:col-span-2`}
+        aria-label="Categoría"
+        className={`${inputClass} ${accounts.length > 1 ? "" : "sm:col-span-2"}`}
       >
         {categories.map((c) => (
           <option key={c.id} value={c.id}>
@@ -91,6 +99,11 @@ export default function TransactionForm({
           </option>
         ))}
       </select>
+      <AccountSelect
+        accounts={accounts}
+        defaultAccountId={editing?.account_id}
+        className={inputClass}
+      />
 
       {error && (
         <p role="alert" className="text-sm text-red-600 sm:col-span-2">

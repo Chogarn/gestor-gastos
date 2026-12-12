@@ -41,6 +41,7 @@ def create_app(config=None):
     migrate.init_app(app, db)
     limiter.init_app(app)
 
+    from .routes.accounts import bp as accounts_bp
     from .routes.auth import bp as auth_bp
     from .routes.categories import bp as categories_bp
     from .routes.expenses import bp as expenses_bp
@@ -50,6 +51,7 @@ def create_app(config=None):
     from .routes.summary import bp as summary_bp
 
     for bp in (
+        accounts_bp,
         auth_bp,
         categories_bp,
         expenses_bp,

@@ -1,13 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { ApiError, Category, Kind, RecurringInput, RecurringTransaction } from "@/lib/api";
+import {
+  Account,
+  ApiError,
+  Category,
+  Kind,
+  RecurringInput,
+  RecurringTransaction,
+} from "@/lib/api";
+import AccountSelect from "./AccountSelect";
 
 type Props = {
   /** Sustantivo para los textos del botón: "gasto" o "ingreso". */
   noun: string;
   kind: Kind;
   categories: Category[];
+  accounts: Account[];
   editing: RecurringTransaction | null;
   onSubmit: (data: RecurringInput) => Promise<void>;
   onCancel: () => void;
@@ -20,6 +29,7 @@ export default function RecurringForm({
   noun,
   kind,
   categories,
+  accounts,
   editing,
   onSubmit,
   onCancel,
@@ -39,6 +49,7 @@ export default function RecurringForm({
         description: String(data.get("description")),
         category_id: Number(data.get("category_id")),
         day_of_month: Number(data.get("day_of_month")),
+        account_id: Number(data.get("account_id")) || undefined,
         kind,
         // Pausar/reanudar se hace desde la lista, no desde este formulario.
         active: editing?.active ?? true,
@@ -58,9 +69,12 @@ export default function RecurringForm({
       onSubmit={handleSubmit}
       className="grid gap-3 sm:grid-cols-2"
     >
+      {/* autoFocus: el formulario se monta recién cuando cargan las cuentas, después de que
+          Modal.tsx ya intentó enfocar su primer campo (y no había ninguno todavía) */}
       <input
         name="description"
         placeholder="Descripción"
+        autoFocus
         required
         maxLength={200}
         defaultValue={editing?.description}
@@ -93,7 +107,8 @@ export default function RecurringForm({
         name="category_id"
         required
         defaultValue={editing?.category_id}
-        className={`${inputClass} sm:col-span-2`}
+        aria-label="Categoría"
+        className={`${inputClass} ${accounts.length > 1 ? "" : "sm:col-span-2"}`}
       >
         {categories.map((c) => (
           <option key={c.id} value={c.id}>
@@ -101,6 +116,11 @@ export default function RecurringForm({
           </option>
         ))}
       </select>
+      <AccountSelect
+        accounts={accounts}
+        defaultAccountId={editing?.account_id}
+        className={inputClass}
+      />
       <p className="text-xs text-zinc-500 sm:col-span-2">
         Si el mes no tiene ese día (por ejemplo el 31 en uno de 30), se carga el último día del
         mes.

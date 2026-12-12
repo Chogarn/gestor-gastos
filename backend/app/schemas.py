@@ -2,6 +2,8 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from .models import ACCOUNT_KINDS
+
 
 class ValidationError(Exception):
     def __init__(self, errors):
@@ -66,6 +68,20 @@ def _validate_common(data, errors):
     return {"amount": amount, "description": description, "date": day}
 
 
+def _is_id(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _validate_account_id(data, errors):
+    """`account_id` opcional: si no viene (o es null) la ruta usa la cuenta por defecto del
+    usuario (ver `resolve_account` en app/accounts.py). Así los clientes que no conocen las
+    cuentas siguen funcionando igual que antes."""
+    account_id = data.get("account_id")
+    if account_id is not None and not _is_id(account_id):
+        errors["account_id"] = "Debe ser un id de cuenta"
+    return account_id
+
+
 def validate_transaction(data):
     """Valida un gasto o un ingreso (mismos campos) y devuelve los valores ya convertidos."""
     errors = {}
@@ -73,12 +89,13 @@ def validate_transaction(data):
     fields = _validate_common(data, errors)
 
     category_id = data.get("category_id")
-    if not isinstance(category_id, int) or isinstance(category_id, bool):
+    if not _is_id(category_id):
         errors["category_id"] = "Debe ser un id de categoría"
+    account_id = _validate_account_id(data, errors)
 
     if errors:
         raise ValidationError(errors)
-    return {**fields, "category_id": category_id}
+    return {**fields, "category_id": category_id, "account_id": account_id}
 
 
 MIN_PASSWORD = 8
@@ -165,6 +182,8 @@ def validate_recurring(data):
     if not isinstance(active, bool):
         errors["active"] = "Debe ser verdadero o falso"
 
+    account_id = _validate_account_id(data, errors)
+
     if errors:
         raise ValidationError(errors)
     return {
@@ -174,6 +193,7 @@ def validate_recurring(data):
         "day_of_month": day_of_month,
         "kind": kind,
         "active": active,
+        "account_id": account_id,
     }
 
 
@@ -203,3 +223,82 @@ def validate_budget(data):
         return budget.quantize(Decimal("0.01"))
     except (InvalidOperation, ValueError):
         raise ValidationError({"budget": "Debe ser un número mayor que 0, o vacío para quitarlo"})
+
+
+def _parse_money(raw, allow_negative):
+    """Decimal con 2 decimales, o None si no es un número finito válido."""
+    try:
+        value = Decimal(str(raw))
+        if not value.is_finite() or (not allow_negative and value < 0):
+            return None
+        return value.quantize(Decimal("0.01"))
+    except (InvalidOperation, ValueError):
+        return None
+
+
+def validate_account(data, partial=False):
+    """Cuenta: nombre, tipo y saldo inicial (puede ser negativo: una tarjeta con deuda).
+
+    Con `partial=True` (edición) cada campo es opcional y solo se devuelve lo que vino.
+    """
+    data = data or {}
+    errors = {}
+    result = {}
+
+    if not partial or "name" in data:
+        name = str(data.get("name") or "").strip()
+        if not name or len(name) > 50:
+            errors["name"] = "Obligatorio, máximo 50 caracteres"
+        result["name"] = name
+
+    if not partial or "kind" in data:
+        kind = data.get("kind", "other")
+        if kind not in ACCOUNT_KINDS:
+            errors["kind"] = "Tipo de cuenta no válido"
+        result["kind"] = kind
+
+    if not partial or "initial_balance" in data:
+        raw = data.get("initial_balance", 0)
+        balance = None if raw is None or isinstance(raw, bool) else _parse_money(raw, True)
+        if balance is None:
+            errors["initial_balance"] = "Debe ser un número"
+        result["initial_balance"] = balance
+
+    if errors:
+        raise ValidationError(errors)
+    return result
+
+
+def validate_transfer(data):
+    """Transferencia entre dos cuentas distintas; la descripción es opcional."""
+    data = data or {}
+    errors = {}
+    amount = _validate_amount(data, errors)
+
+    description = str(data.get("description") or "").strip() or "Transferencia"
+    if len(description) > 200:
+        errors["description"] = "Máximo 200 caracteres"
+
+    try:
+        day = date.fromisoformat(data.get("date"))
+    except (TypeError, ValueError):
+        errors["date"] = "Formato esperado: YYYY-MM-DD"
+        day = None
+
+    from_id, to_id = data.get("from_account_id"), data.get("to_account_id")
+    if not _is_id(from_id):
+        errors["from_account_id"] = "Debe ser un id de cuenta"
+    if not _is_id(to_id):
+        errors["to_account_id"] = "Debe ser un id de cuenta"
+    elif from_id == to_id:
+        errors["to_account_id"] = "Tiene que ser una cuenta distinta de la de origen"
+
+    if errors:
+        raise ValidationError(errors)
+    return {
+        "amount": amount,
+        "description": description,
+        "date": day,
+        "from_account_id": from_id,
+        "to_account_id": to_id,
+    }

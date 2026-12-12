@@ -48,6 +48,7 @@ def generate_for_template(template, today=None):
                 description=template.description,
                 date=cursor.replace(day=min(template.day_of_month, last_day)),
                 category_id=template.category_id,
+                account_id=template.account_id,
                 recurring_id=template.id,
             )
         )

@@ -1,0 +1,250 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Account, ApiError, Transfer, api, isUnauthorized } from "@/lib/api";
+import { ACCOUNT_KIND_LABELS } from "@/lib/accounts";
+import { formatDayHeader } from "@/lib/transactions";
+import { useFormatMoney } from "@/lib/user-context";
+import AccountModal from "./AccountModal";
+import { PencilIcon, TrashIcon } from "./icons";
+import TransferModal from "./TransferModal";
+
+const primaryButton =
+  "rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50";
+const secondaryButton =
+  "rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900";
+const editButton =
+  "rounded-md p-1.5 text-emerald-700 hover:bg-zinc-100 dark:text-emerald-400 dark:hover:bg-zinc-900";
+const deleteButton = "rounded-md p-1.5 text-red-600 hover:bg-zinc-100 dark:hover:bg-zinc-900";
+
+/**
+ * Página Cuentas: saldo total, una tarjeta por cuenta (efectivo, banco, tarjeta...) con su
+ * saldo, y las transferencias entre cuentas. Los saldos los calcula el backend; acá solo se
+ * suman para el total.
+ */
+export default function AccountsView() {
+  const router = useRouter();
+  const formatMoney = useFormatMoney();
+  const [accounts, setAccounts] = useState<Account[] | null>(null);
+  const [transfers, setTransfers] = useState<Transfer[]>([]);
+  const [error, setError] = useState("");
+  // Cuenta en edición: `null` = cerrado, "new" = alta
+  const [editingAccount, setEditingAccount] = useState<Account | "new" | null>(null);
+  const [editingTransfer, setEditingTransfer] = useState<Transfer | "new" | null>(null);
+  const [version, setVersion] = useState(0);
+  const reload = () => setVersion((v) => v + 1);
+  const goToLogin = () => router.replace("/login");
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([api.accounts.list(), api.transfers.list()])
+      .then(([accs, trs]) => {
+        if (cancelled) return;
+        setAccounts(accs);
+        setTransfers(trs);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (isUnauthorized(err)) router.replace("/login");
+        else setError("No se pudo conectar con el servidor. ¿Está el backend en marcha?");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [router, version]);
+
+  async function removeAccount(account: Account) {
+    if (!confirm(`¿Borrar la cuenta "${account.name}"?`)) return;
+    try {
+      await api.accounts.remove(account.id);
+    } catch (err) {
+      if (isUnauthorized(err)) goToLogin();
+      // 409: es la única cuenta o tiene movimientos; el mensaje del backend lo explica
+      else setError(err instanceof ApiError ? err.message : "No se pudo borrar");
+      return;
+    }
+    setError("");
+    reload();
+  }
+
+  async function removeTransfer(transfer: Transfer) {
+    if (!confirm(`¿Borrar la transferencia "${transfer.description}"?`)) return;
+    try {
+      await api.transfers.remove(transfer.id);
+    } catch (err) {
+      if (isUnauthorized(err)) goToLogin();
+      else setError("No se pudo borrar");
+      return;
+    }
+    setError("");
+    reload();
+  }
+
+  if (!accounts) {
+    return (
+      <main className="mx-auto w-full max-w-6xl px-6 py-6">
+        {error ? (
+          <p role="alert" className="text-sm text-red-600">
+            {error}
+          </p>
+        ) : (
+          <p className="text-sm text-zinc-500">Cargando…</p>
+        )}
+      </main>
+    );
+  }
+
+  const total = accounts.reduce((sum, a) => sum + Number(a.balance), 0);
+  const canTransfer = accounts.length >= 2;
+
+  return (
+    <main className="mx-auto w-full max-w-6xl space-y-6 px-6 py-6">
+      {error && (
+        <p
+          role="alert"
+          className="rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300"
+        >
+          {error}
+        </p>
+      )}
+
+      <section className="rounded-xl border border-zinc-200 p-6 text-center dark:border-zinc-800">
+        <p className="text-sm text-zinc-500">Saldo total</p>
+        <p
+          className={`text-4xl font-semibold tabular-nums ${
+            total < 0 ? "text-red-600" : "text-emerald-600"
+          }`}
+        >
+          {formatMoney(total)}
+        </p>
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <button onClick={() => setEditingAccount("new")} className={primaryButton}>
+            + Nueva cuenta
+          </button>
+          <button
+            onClick={() => setEditingTransfer("new")}
+            disabled={!canTransfer}
+            title={canTransfer ? undefined : "Necesitas al menos dos cuentas"}
+            className={secondaryButton}
+          >
+            Transferir
+          </button>
+        </div>
+      </section>
+
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {accounts.map((a) => {
+          const balance = Number(a.balance);
+          return (
+            <li
+              key={a.id}
+              className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium tracking-wide text-zinc-500 uppercase">
+                    {ACCOUNT_KIND_LABELS[a.kind]}
+                  </p>
+                  <h2 className="truncate font-medium">{a.name}</h2>
+                </div>
+                <div className="flex shrink-0">
+                  <button
+                    onClick={() => setEditingAccount(a)}
+                    aria-label={`Editar ${a.name}`}
+                    className={editButton}
+                  >
+                    <PencilIcon />
+                  </button>
+                  <button
+                    onClick={() => removeAccount(a)}
+                    aria-label={`Borrar ${a.name}`}
+                    className={deleteButton}
+                  >
+                    <TrashIcon />
+                  </button>
+                </div>
+              </div>
+              <p
+                className={`mt-3 text-2xl font-semibold tabular-nums ${
+                  balance < 0 ? "text-red-600" : ""
+                }`}
+              >
+                {formatMoney(balance)}
+              </p>
+              <p className="mt-1 text-xs text-zinc-500 tabular-nums">
+                Saldo inicial: {formatMoney(a.initial_balance)}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+
+      <section className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+        <h2 className="mb-1 font-medium">Transferencias</h2>
+        <p className="mb-4 text-sm text-zinc-500">
+          Plata que pasa de una cuenta a otra. No cuenta como gasto ni como ingreso.
+        </p>
+        {transfers.length === 0 ? (
+          <p className="py-6 text-center text-sm text-zinc-500">
+            {canTransfer
+              ? "Todavía no hay transferencias."
+              : "Crea una segunda cuenta para poder transferir entre ellas."}
+          </p>
+        ) : (
+          <ul className="divide-y divide-zinc-100 dark:divide-zinc-900">
+            {transfers.map((t) => (
+              <li key={t.id} className="flex items-center justify-between gap-4 py-2.5">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">
+                    {t.from_account} → {t.to_account}
+                  </p>
+                  <p className="truncate text-xs text-zinc-500">
+                    {formatDayHeader(t.date)} · {t.description}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <span className="mr-2 text-sm font-medium tabular-nums">
+                    {formatMoney(t.amount)}
+                  </span>
+                  <button
+                    onClick={() => setEditingTransfer(t)}
+                    aria-label={`Editar transferencia ${t.description}`}
+                    className={editButton}
+                  >
+                    <PencilIcon />
+                  </button>
+                  <button
+                    onClick={() => removeTransfer(t)}
+                    aria-label={`Borrar transferencia ${t.description}`}
+                    className={deleteButton}
+                  >
+                    <TrashIcon />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {editingAccount && (
+        <AccountModal
+          editing={editingAccount === "new" ? null : editingAccount}
+          onClose={() => setEditingAccount(null)}
+          onSaved={reload}
+          onUnauthorized={goToLogin}
+        />
+      )}
+      {editingTransfer && (
+        <TransferModal
+          accounts={accounts}
+          editing={editingTransfer === "new" ? null : editingTransfer}
+          onClose={() => setEditingTransfer(null)}
+          onSaved={reload}
+          onUnauthorized={goToLogin}
+        />
+      )}
+    </main>
+  );
+}

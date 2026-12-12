@@ -7,7 +7,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from .. import db, limiter
 from ..auth import require_login, session_user, start_session
-from ..models import Category, Expense, Income, User
+from ..accounts import seed_account
+from ..models import Account, Category, Expense, Income, User
 from ..schemas import ValidationError, password_error
 from ..seed import seed_categories
 
@@ -65,9 +66,10 @@ def register():
         db.session.flush()
         if is_first_user:
             # Los datos anteriores a las cuentas pasan a ser de la primera persona registrada
-            for model in (Category, Expense, Income):
+            for model in (Account, Category, Expense, Income):
                 model.query.filter(model.user_id.is_(None)).update({"user_id": user.id})
         seed_categories(user.id)
+        seed_account(user.id)
         db.session.commit()
     except IntegrityError:
         db.session.rollback()

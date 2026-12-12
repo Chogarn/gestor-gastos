@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import {
+  Account,
   ApiError,
   Category,
   Granularity,
@@ -57,6 +58,7 @@ export default function TransactionsSection({ view }: { view: View }) {
   const [month, setMonth] = useState(currentMonth);
   const [categoryFilter, setCategoryFilter] = useState(0); // 0 = todas
   const [categories, setCategories] = useState<Category[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [items, setItems] = useState<Transaction[]>([]);
   // `filters` se actualiza en cada tecla (lo que se ve en los campos); `appliedFilters` es
   // la misma copia pero con un retraso, para no pedir la lista al backend por cada letra.
@@ -119,10 +121,12 @@ export default function TransactionsSection({ view }: { view: View }) {
       api.categories(),
       api.summary(month),
       api.history(pendingGranularity, DEFAULT_PERIODS[pendingGranularity], todayISO()),
+      api.accounts.list(),
     ])
-      .then(([cats, sum, hist]) => {
+      .then(([cats, sum, hist, accs]) => {
         if (cancelled) return;
         setCategories(cats.filter((c) => c.kind === config.kind));
+        setAccounts(accs);
         setSummary(sum);
         setHistory(hist);
         setError("");
@@ -236,6 +240,7 @@ export default function TransactionsSection({ view }: { view: View }) {
           emptyText={config.emptyText}
           items={items}
           categories={categories}
+          accounts={accounts}
           filter={categoryFilter}
           onFilterChange={setCategoryFilter}
           filters={filters}

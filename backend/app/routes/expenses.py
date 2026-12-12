@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, request
 
 from .. import db
+from ..accounts import resolve_account
 from ..auth import current_user_id, get_owned_or_404, require_login
 from ..filters import filtered_transactions
 from ..models import EXPENSE, Category, Expense
@@ -31,6 +32,7 @@ def list_expenses():
 def create_expense():
     fields = validate_transaction(request.get_json(silent=True))
     _check_category(fields["category_id"])
+    fields["account_id"] = resolve_account(fields["account_id"])
     expense = Expense(user_id=current_user_id(), **fields)
     db.session.add(expense)
     db.session.commit()
@@ -42,6 +44,7 @@ def update_expense(expense_id):
     expense = get_owned_or_404(Expense, expense_id)
     fields = validate_transaction(request.get_json(silent=True))
     _check_category(fields["category_id"])
+    fields["account_id"] = resolve_account(fields["account_id"])
     for key, value in fields.items():
         setattr(expense, key, value)
     db.session.commit()

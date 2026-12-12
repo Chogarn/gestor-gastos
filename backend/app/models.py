@@ -6,6 +6,11 @@ KINDS = (EXPENSE, INCOME)
 
 DEFAULT_CURRENCY = "USD"
 
+# Tipos de cuenta: solo cambian el ícono/agrupación en la interfaz, no cómo se calcula el
+# saldo (una tarjeta de crédito es una cuenta más; su saldo negativo es lo que se debe).
+ACCOUNT_KINDS = ("cash", "bank", "card", "wallet", "other")
+DEFAULT_ACCOUNT_NAME = "Cuenta principal"
+
 
 class User(db.Model):
     __tablename__ = "users"
@@ -65,6 +70,67 @@ class Category(db.Model):
         }
 
 
+# Dónde está la plata: efectivo, cuenta del banco, tarjeta, billetera virtual... Cada gasto,
+# ingreso y plantilla recurrente pertenece a una. El saldo no se guarda: se calcula como
+# saldo inicial + ingresos - gastos + transferencias recibidas - enviadas (ver
+# `account_balances` en routes/accounts.py). Mismo criterio de `user_id` nullable que
+# Category (datos sin dueño que reclama el primer usuario).
+class Account(db.Model):
+    __tablename__ = "accounts"
+    __table_args__ = (db.UniqueConstraint("user_id", "name", name="uq_accounts_user_name"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), index=True)
+    name = db.Column(db.String(50), nullable=False)
+    kind = db.Column(db.String(10), nullable=False, default="other", server_default="other")
+    # Lo que había en la cuenta antes del primer movimiento cargado en la app
+    initial_balance = db.Column(db.Numeric(12, 2), nullable=False, default=0, server_default="0")
+    created_at = db.Column(
+        db.DateTime(timezone=True), nullable=False, server_default=db.func.now()
+    )
+
+    def to_dict(self, balance=None):
+        return {
+            "id": self.id,
+            "name": self.name,
+            "kind": self.kind,
+            "initial_balance": str(self.initial_balance),
+            "balance": str(balance if balance is not None else self.initial_balance),
+        }
+
+
+# Movimiento de plata entre dos cuentas del mismo usuario (sacar del cajero, pagar la
+# tarjeta). No es un gasto ni un ingreso: no entra en el resumen ni en los presupuestos,
+# solo cambia el saldo de las dos cuentas.
+class Transfer(db.Model):
+    __tablename__ = "transfers"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), index=True)
+    from_account_id = db.Column(
+        db.Integer, db.ForeignKey("accounts.id"), nullable=False, index=True
+    )
+    to_account_id = db.Column(db.Integer, db.ForeignKey("accounts.id"), nullable=False, index=True)
+    amount = db.Column(db.Numeric(12, 2), nullable=False)
+    description = db.Column(db.String(200), nullable=False)
+    date = db.Column(db.Date, nullable=False, index=True)
+
+    from_account = db.relationship("Account", foreign_keys=[from_account_id])
+    to_account = db.relationship("Account", foreign_keys=[to_account_id])
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "from_account_id": self.from_account_id,
+            "from_account": self.from_account.name,
+            "to_account_id": self.to_account_id,
+            "to_account": self.to_account.name,
+            "amount": str(self.amount),
+            "description": self.description,
+            "date": self.date.isoformat(),
+        }
+
+
 class Income(db.Model):
     __tablename__ = "incomes"
     __table_args__ = (
@@ -87,8 +153,10 @@ class Income(db.Model):
     recurring_id = db.Column(
         db.Integer, db.ForeignKey("recurring_transactions.id", ondelete="SET NULL"), index=True
     )
+    account_id = db.Column(db.Integer, db.ForeignKey("accounts.id"), nullable=False, index=True)
 
     category = db.relationship("Category", back_populates="incomes")
+    account = db.relationship("Account")
 
     def to_dict(self):
         return {
@@ -99,6 +167,8 @@ class Income(db.Model):
             "category_id": self.category_id,
             "category": self.category.name,
             "recurring_id": self.recurring_id,
+            "account_id": self.account_id,
+            "account": self.account.name,
         }
 
 
@@ -119,8 +189,10 @@ class Expense(db.Model):
     recurring_id = db.Column(
         db.Integer, db.ForeignKey("recurring_transactions.id", ondelete="SET NULL"), index=True
     )
+    account_id = db.Column(db.Integer, db.ForeignKey("accounts.id"), nullable=False, index=True)
 
     category = db.relationship("Category", back_populates="expenses")
+    account = db.relationship("Account")
 
     def to_dict(self):
         return {
@@ -131,6 +203,8 @@ class Expense(db.Model):
             "category_id": self.category_id,
             "category": self.category.name,
             "recurring_id": self.recurring_id,
+            "account_id": self.account_id,
+            "account": self.account.name,
         }
 
 
@@ -150,11 +224,14 @@ class RecurringTransaction(db.Model):
     # 1-31: si el mes no tiene ese día, se genera en el último día del mes.
     day_of_month = db.Column(db.Integer, nullable=False)
     active = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
+    # Cuenta en la que se cargan los movimientos que genera
+    account_id = db.Column(db.Integer, db.ForeignKey("accounts.id"), nullable=False, index=True)
     created_at = db.Column(
         db.DateTime(timezone=True), nullable=False, server_default=db.func.now()
     )
 
     category = db.relationship("Category", back_populates="recurring_transactions")
+    account = db.relationship("Account")
 
     def to_dict(self):
         return {
@@ -166,4 +243,6 @@ class RecurringTransaction(db.Model):
             "category": self.category.name,
             "day_of_month": self.day_of_month,
             "active": self.active,
+            "account_id": self.account_id,
+            "account": self.account.name,
         }

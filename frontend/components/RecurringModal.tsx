@@ -1,6 +1,7 @@
 "use client";
 
 import { Category, RecurringInput, RecurringTransaction, api, isUnauthorized } from "@/lib/api";
+import { useAccounts } from "@/lib/accounts";
 import { View, VIEWS } from "@/lib/views";
 import Modal from "./Modal";
 import RecurringForm from "./RecurringForm";
@@ -23,6 +24,7 @@ export default function RecurringModal({
   onUnauthorized,
 }: Props) {
   const config = VIEWS[view];
+  const accounts = useAccounts();
 
   async function save(data: RecurringInput) {
     try {
@@ -39,14 +41,19 @@ export default function RecurringModal({
 
   return (
     <Modal title={`${editing ? config.editTitle : config.newTitle} recurrente`} onClose={onClose}>
-      <RecurringForm
-        noun={config.noun}
-        kind={config.kind}
-        categories={categories}
-        editing={editing}
-        onSubmit={save}
-        onCancel={onClose}
-      />
+      {accounts === null ? (
+        <p className="text-sm text-zinc-500">Cargando…</p>
+      ) : (
+        <RecurringForm
+          noun={config.noun}
+          kind={config.kind}
+          categories={categories}
+          accounts={accounts}
+          editing={editing}
+          onSubmit={save}
+          onCancel={onClose}
+        />
+      )}
     </Modal>
   );
 }
