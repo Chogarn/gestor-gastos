@@ -15,5 +15,8 @@ USER app
 ENV FLASK_APP=wsgi.py
 EXPOSE 5000
 
-# Aplica migraciones y arranca el servidor
-CMD ["sh", "-c", "flask db upgrade && gunicorn -b 0.0.0.0:5000 wsgi:app"]
+# Aplica migraciones y arranca el servidor.
+# --no-control-socket: desde gunicorn 25.1 abre un socket de control (para
+# `gunicornc`) en $HOME/.gunicorn/, pero el usuario app no tiene home y no
+# usamos esa herramienta: sin la opción, cada arranque loguea "Permission denied".
+CMD ["sh", "-c", "flask db upgrade && gunicorn -b 0.0.0.0:5000 --no-control-socket wsgi:app"]
