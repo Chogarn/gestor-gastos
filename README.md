@@ -28,7 +28,7 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
 
 - **Cuentas de usuario** con registro e inicio de sesión; cada persona solo ve sus propios datos.
 - **Gastos e ingresos** con categorías propias (separadas para gastos e ingresos, se pueden renombrar), búsqueda por texto y filtros por mes, categoría, rango de fechas y monto, edición y borrado.
-- **Resumen mensual**: balance con comparación contra el mes anterior, totales y desglose por categoría con gráfico circular.
+- **Resumen mensual**: balance con comparación contra el mes anterior (en los totales y en cada categoría), totales y desglose por categoría con gráfico circular.
 - **Evolución** de ingresos y gastos por día, semana, mes o año; al pulsar un punto del gráfico se filtra ese mes.
 - **Presupuestos por categoría** con barra de progreso que pasa de verde a ámbar (80 %) y a rojo al superarse.
 - **Cuentas** (efectivo, banco, tarjeta, billetera virtual) con saldo propio, y **transferencias** entre ellas que no cuentan como gasto ni ingreso.

@@ -3,19 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import {
-  Category,
-  Granularity,
-  PeriodTotals,
-  Summary,
-  Transaction,
-  api,
-  isUnauthorized,
-} from "@/lib/api";
+import { Category, Granularity, PeriodTotals, Summary, api, isUnauthorized } from "@/lib/api";
+import { PreviousTotals, previousTotals } from "@/lib/comparison";
 import { addMonths, currentMonth, formatMonth, todayISO } from "@/lib/dates";
 import { useFormatMoney } from "@/lib/user-context";
 import { VIEWS, View } from "@/lib/views";
 import { DollarIcon, ListIcon, TrendIcon } from "./icons";
+import MonthDelta from "./MonthDelta";
 import MonthPicker from "./MonthPicker";
 import { TabList, TabPanel } from "./Tabs";
 import EvolutionChart, { DEFAULT_PERIODS } from "./EvolutionChart";
@@ -44,74 +38,6 @@ function mergeRecent(
 /** Cuántas categorías de gasto se listan en "En qué se fue" de la pestaña Balance */
 const TOP_CATEGORIES = 3;
 
-/** Totales del mes anterior contra los que se compara, y con qué texto se nombra ese tramo */
-type Comparison = { expense: number; income: number; label: string };
-
-/**
- * Totales del mes anterior a `month` para comparar. Si `month` es el mes en curso, solo
- * cuenta hasta el mismo día ("1–12 de noviembre"): comparar 12 días de diciembre contra
- * noviembre entero daba siempre una baja engañosa. `/summary` no acepta un rango de días,
- * así que se suma en el cliente a partir de las listas del mes anterior.
- */
-function compareWithPrevious(
-  month: string,
-  prevExpenses: Transaction[],
-  prevIncomes: Transaction[],
-): Comparison {
-  const prevMonth = addMonths(month, -1);
-  const [y, m] = prevMonth.split("-").map(Number);
-  const daysInPrev = new Date(y, m, 0).getDate();
-  const today = todayISO();
-  // Día tope dentro del mes anterior, o null si se compara contra el mes completo
-  const cutoff =
-    month === today.slice(0, 7) && Number(today.slice(8)) < daysInPrev ? Number(today.slice(8)) : null;
-  const sum = (items: Transaction[]) =>
-    items
-      .filter((t) => cutoff == null || Number(t.date.slice(8, 10)) <= cutoff)
-      .reduce((total, t) => total + Number(t.amount), 0);
-  const monthName = formatMonth(prevMonth, { withYear: false });
-  return {
-    expense: sum(prevExpenses),
-    income: sum(prevIncomes),
-    label: cutoff == null ? monthName : `1–${cutoff} de ${monthName}`,
-  };
-}
-
-/**
- * "▲ +12% vs. noviembre" para un total comparado con el del mes anterior. Nada si el mes
- * anterior no tuvo movimientos (un % contra 0 no dice nada). `upIsGood` decide el color:
- * que suban los ingresos es bueno, que suban los gastos no.
- */
-function MonthDelta({
-  current,
-  previous,
-  label,
-  upIsGood,
-}: {
-  current: number;
-  previous: number;
-  label: string;
-  upIsGood: boolean;
-}) {
-  if (previous <= 0) return null;
-  const pct = Math.round(((current - previous) / previous) * 100);
-  if (pct === 0) {
-    return <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Igual que en {label}</p>;
-  }
-  const good = pct > 0 === upIsGood;
-  return (
-    <p
-      className={`mt-1 text-xs tabular-nums ${
-        good ? "text-emerald-700 dark:text-emerald-400" : "text-red-600 dark:text-red-400"
-      }`}
-    >
-      <span aria-hidden="true">{pct > 0 ? "▲" : "▼"} </span>
-      {pct > 0 ? "+" : "−"}
-      {Math.abs(pct)}% vs. {label}
-    </p>
-  );
-}
-
 /** Página principal: solo lectura. Balance del mes, evolución y últimos movimientos,
  * cada uno detrás de su propia pestaña — nada queda visible de forma persistente. */
 export default function Dashboard() {
@@ -119,8 +45,11 @@ export default function Dashboard() {
   const formatMoney = useFormatMoney();
   const [month, setMonth] = useState(currentMonth);
   const [summary, setSummary] = useState<Summary | null>(null);
-  // Mes anterior al elegido, solo para comparar totales en la pestaña Balance
-  const [comparison, setComparison] = useState<Comparison | null>(null);
+  // Mes anterior al elegido, para comparar totales y categorías en la pestaña Balance
+  const [comparison, setComparison] = useState<{
+    expense: PreviousTotals;
+    income: PreviousTotals;
+  } | null>(null);
   // La granularidad elegida (resalta el botón al instante) puede no coincidir por un
   // momento con los datos que aún se están pidiendo. `history` guarda ambos juntos y solo
   // se actualiza cuando responde el pedido, para que nunca lleguen a EvolutionChart una
@@ -159,7 +88,10 @@ export default function Dashboard() {
       .then(([sum, hist, expenses, incomes, cats, prevExpenses, prevIncomes]) => {
         if (cancelled) return;
         setSummary(sum);
-        setComparison(compareWithPrevious(month, prevExpenses, prevIncomes));
+        setComparison({
+          expense: previousTotals(month, prevExpenses),
+          income: previousTotals(month, prevIncomes),
+        });
         setHistory(hist);
         setRecentMovements(
           mergeRecent(
@@ -243,8 +175,8 @@ export default function Dashboard() {
                   {summary && comparison && (
                     <MonthDelta
                       current={Number(summary.total)}
-                      previous={comparison.expense}
-                      label={comparison.label}
+                      previous={comparison.expense.total}
+                      label={comparison.expense.label}
                       upIsGood={false}
                     />
                   )}
@@ -276,8 +208,8 @@ export default function Dashboard() {
                   {summary && comparison && (
                     <MonthDelta
                       current={Number(summary.income_total)}
-                      previous={comparison.income}
-                      label={comparison.label}
+                      previous={comparison.income.total}
+                      label={comparison.income.label}
                       upIsGood
                     />
                   )}
@@ -321,6 +253,18 @@ export default function Dashboard() {
                       >
                         <div className="h-full rounded-full bg-rose-400" style={{ width: `${pct}%` }} />
                       </div>
+                      {comparison && (
+                        <MonthDelta
+                          current={amount}
+                          previous={comparison.expense.byCategory.get(c.category_id) ?? 0}
+                          label={comparison.expense.label}
+                          upIsGood={false}
+                          showPrevious
+                          // El tramo comparado ya figura en los totales de arriba
+                          hideLabel
+                          emptyText="Sin gastos en ese período"
+                        />
+                      )}
                     </li>
                   );
                 })}

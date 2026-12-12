@@ -1,13 +1,24 @@
 import { Category, CategoryTotal } from "@/lib/api";
+import { PreviousTotals } from "@/lib/comparison";
 import { useFormatMoney } from "@/lib/user-context";
 import BudgetBar from "./BudgetBar";
+import MonthDelta from "./MonthDelta";
 
 type Props = {
   title: string;
   rows: CategoryTotal[];
   emptyText: string;
-  /** Para mostrar la barra de presupuesto de cada categoría que tenga uno (solo gastos) */
+  /** Para mostrar la barra de presupuesto de cada categoría que tenga uno (solo gastos), y
+   * los nombres de las que tuvieron movimientos el mes anterior pero no este */
   categories: Category[];
+  /** Mes anterior, para mostrar la variación de cada categoría (si ya cargó) */
+  comparison?: {
+    previous: PreviousTotals;
+    /** true en ingresos (subir es bueno), false en gastos */
+    upIsGood: boolean;
+    /** En plural y minúscula: "gastos" o "ingresos" */
+    noun: string;
+  };
 };
 
 // Paleta categórica de la skill dataviz (references/palette.md): orden fijo, validada
@@ -35,7 +46,13 @@ const GAP = 2; // separador entre porciones (mismo criterio que el resto de los 
 /** Gráfico circular de un desglose por categoría, con leyenda (nombre, monto y %) y, para
  * las categorías con presupuesto, una barra de cuánto se completó (mismo criterio que la
  * pestaña "Presupuestos", ver `BudgetBar.tsx`). */
-export default function CategoryDonutChart({ title, rows, emptyText, categories }: Props) {
+export default function CategoryDonutChart({
+  title,
+  rows,
+  emptyText,
+  categories,
+  comparison,
+}: Props) {
   const formatMoney = useFormatMoney();
   const total = rows.reduce((sum, r) => sum + Number(r.total), 0);
   const budgetById = new Map(
@@ -52,10 +69,24 @@ export default function CategoryDonutChart({ title, rows, emptyText, categories 
 
   // Ya llegan ordenadas de mayor a menor (ver `_by_category` en el backend).
   const visible = rows.length > PALETTE.length ? rows.slice(0, PALETTE.length - 1) : rows;
-  const restTotal =
-    rows.length > PALETTE.length
-      ? rows.slice(PALETTE.length - 1).reduce((sum, r) => sum + Number(r.total), 0)
-      : 0;
+  const rest = rows.length > PALETTE.length ? rows.slice(PALETTE.length - 1) : [];
+  const restTotal = rest.reduce((sum, r) => sum + Number(r.total), 0);
+  const prevByCategory = comparison?.previous.byCategory;
+  const previousOf = (categoryId: number | undefined) =>
+    categoryId != null
+      ? (prevByCategory?.get(categoryId) ?? 0)
+      : // "Otras categorías": lo que esas mismas categorías sumaron el mes anterior
+        rest.reduce((sum, r) => sum + (prevByCategory?.get(r.category_id) ?? 0), 0);
+
+  // Categorías con movimientos el mes anterior y ninguno en este: no tienen fila propia,
+  // pero que algo haya bajado a 0 también es parte de la comparación.
+  const currentIds = new Set(rows.map((r) => r.category_id));
+  const gone = comparison
+    ? categories
+        .filter((c) => !currentIds.has(c.id) && (prevByCategory?.get(c.id) ?? 0) > 0)
+        .map((c) => ({ name: c.name, amount: prevByCategory?.get(c.id) ?? 0 }))
+        .sort((a, b) => b.amount - a.amount)
+    : [];
 
   const slices = [
     ...visible.map((r, i) => ({
@@ -139,7 +170,13 @@ export default function CategoryDonutChart({ title, rows, emptyText, categories 
           </text>
         </svg>
 
-        <ul className="w-full min-w-0 flex-1 space-y-3 text-sm">
+        <div className="w-full min-w-0 flex-1">
+        {comparison && (
+          <p className="mb-3 text-xs text-zinc-500 dark:text-zinc-400">
+            Variación vs. {comparison.previous.label}
+          </p>
+        )}
+        <ul className="space-y-3 text-sm">
           {arcs.map((a) => {
             const budget = a.categoryId != null ? budgetById.get(a.categoryId) : undefined;
             return (
@@ -160,6 +197,19 @@ export default function CategoryDonutChart({ title, rows, emptyText, categories 
                     </span>
                   </span>
                 </div>
+                {comparison && (
+                  <div className="pl-4.5">
+                    <MonthDelta
+                      current={a.amount}
+                      previous={previousOf(a.categoryId)}
+                      label={comparison.previous.label}
+                      upIsGood={comparison.upIsGood}
+                      showPrevious
+                      hideLabel
+                      emptyText={`Sin ${comparison.noun} en ese período`}
+                    />
+                  </div>
+                )}
                 {/* Sin texto al lado, la barra se confundía con el % del total (una
                     categoría chica con presupuesto chico tenía la barra más larga). */}
                 {budget != null && (
@@ -178,7 +228,19 @@ export default function CategoryDonutChart({ title, rows, emptyText, categories 
             );
           })}
         </ul>
+        </div>
       </div>
+      {comparison && gone.length > 0 && (
+        <p className="mx-auto mt-4 max-w-md border-t border-zinc-200 pt-3 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+          Sin {comparison.noun} este mes, pero sí en {comparison.previous.label}:{" "}
+          {gone.map((g, i) => (
+            <span key={g.name}>
+              {i > 0 && ", "}
+              {g.name} <span className="tabular-nums">({formatMoney(g.amount)})</span>
+            </span>
+          ))}
+        </p>
+      )}
     </section>
   );
 }

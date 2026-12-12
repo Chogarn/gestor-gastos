@@ -13,7 +13,8 @@ import {
   api,
   isUnauthorized,
 } from "@/lib/api";
-import { currentMonth, todayISO } from "@/lib/dates";
+import { PreviousTotals, previousTotals } from "@/lib/comparison";
+import { addMonths, currentMonth, todayISO } from "@/lib/dates";
 import { EMPTY_FILTERS, TransactionFilters, toListOptions } from "@/lib/transaction-filters";
 import { VIEWS, View } from "@/lib/views";
 import BudgetsCard from "./BudgetsCard";
@@ -67,6 +68,7 @@ export default function TransactionsSection({ view }: { view: View }) {
   const [appliedFilters, setAppliedFilters] = useState<TransactionFilters>(EMPTY_FILTERS);
   const [filterError, setFilterError] = useState("");
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [previous, setPrevious] = useState<PreviousTotals | null>(null);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [error, setError] = useState("");
@@ -123,9 +125,12 @@ export default function TransactionsSection({ view }: { view: View }) {
       api.summary(month),
       api.history(pendingGranularity, DEFAULT_PERIODS[pendingGranularity], todayISO()),
       api.accounts.list(),
+      // Mes anterior completo: para la variación por categoría del gráfico
+      resource.list({ month: addMonths(month, -1) }),
     ])
-      .then(([cats, sum, hist, accs]) => {
+      .then(([cats, sum, hist, accs, prevItems]) => {
         if (cancelled) return;
+        setPrevious(previousTotals(month, prevItems));
         setCategories(cats.filter((c) => c.kind === config.kind));
         setAccounts(accs);
         setSummary(sum);
@@ -140,7 +145,7 @@ export default function TransactionsSection({ view }: { view: View }) {
     return () => {
       cancelled = true;
     };
-  }, [router, config.kind, month, pendingGranularity, version]);
+  }, [router, resource, config.kind, month, pendingGranularity, version]);
 
   function closeTransactionModal() {
     setAddOpen(false);
@@ -199,6 +204,15 @@ export default function TransactionsSection({ view }: { view: View }) {
           rows={byCategory ?? []}
           emptyText={config.emptyText}
           categories={categories}
+          comparison={
+            previous
+              ? {
+                  previous,
+                  upIsGood: view === "incomes",
+                  noun: config.listTitle.toLowerCase(),
+                }
+              : undefined
+          }
         />
       </TabPanel>
 
