@@ -109,15 +109,37 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+export type ListOptions = {
+  month?: string;
+  categoryId?: number;
+  limit?: number;
+  /** Texto a buscar en la descripción o el nombre de la categoría */
+  q?: string;
+  /** YYYY-MM-DD, incluido */
+  dateFrom?: string;
+  /** YYYY-MM-DD, incluido */
+  dateTo?: string;
+  /** Como texto decimal ("12.5"), tal cual sale de un `<input type="number">` */
+  minAmount?: string;
+  maxAmount?: string;
+};
+
 /** Endpoints CRUD de gastos (`/expenses`) o de ingresos (`/incomes`): tienen el mismo contrato. */
 function transactionsApi(path: "/expenses" | "/incomes") {
   return {
-    /** Más recientes primero. Sin filtros devuelve todo el histórico; `limit` acota el número. */
-    list: (opts: { month?: string; categoryId?: number; limit?: number } = {}) => {
+    /** Más recientes primero. Sin filtros devuelve todo el histórico; `limit` acota el número.
+     * Los filtros se combinan; ver `backend/app/filters.py` (`q` busca en descripción y
+     * categoría; fechas y montos incluyen ambos extremos). */
+    list: (opts: ListOptions = {}) => {
       const params = new URLSearchParams();
       if (opts.month) params.set("month", opts.month);
       if (opts.categoryId) params.set("category_id", String(opts.categoryId));
       if (opts.limit) params.set("limit", String(opts.limit));
+      if (opts.q) params.set("q", opts.q);
+      if (opts.dateFrom) params.set("date_from", opts.dateFrom);
+      if (opts.dateTo) params.set("date_to", opts.dateTo);
+      if (opts.minAmount) params.set("min_amount", opts.minAmount);
+      if (opts.maxAmount) params.set("max_amount", opts.maxAmount);
       const query = params.toString();
       return request<Transaction[]>(query ? `${path}?${query}` : path);
     },

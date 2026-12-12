@@ -16,11 +16,11 @@ Todas las rutas, salvo `/api/health`, `/api/auth/register` y `/api/auth/login`, 
 | GET | `/api/profile` | Perfil del usuario con estadísticas (`stats`: gastos, ingresos y categorías) |
 | PATCH | `/api/profile` | Actualiza el nombre y/o la moneda `{name, currency}` (nombre vacío = sin nombre; `currency` es opcional, si no se manda no se toca) |
 | PUT | `/api/profile/password` | Cambia la contraseña `{current_password, new_password}`; cierra las demás sesiones |
-| GET | `/api/expenses?month=YYYY-MM&category_id=N&limit=N` | Lista de gastos, más recientes primero (filtros opcionales; `limit` de 1 a 100) |
+| GET | `/api/expenses?month=YYYY-MM&category_id=N&limit=N&q=texto&date_from=YYYY-MM-DD&date_to=YYYY-MM-DD&min_amount=N&max_amount=N` | Lista de gastos, más recientes primero. Filtros opcionales y combinables: `q` busca en la descripción y el nombre de la categoría (sin distinguir mayúsculas, máx. 100 caracteres); fechas y montos incluyen ambos extremos; `limit` de 1 a 100. Un filtro inválido da 400 con todos los errores juntos |
 | POST | `/api/expenses` | Crea un gasto `{amount, description, date, category_id}` |
 | PUT | `/api/expenses/<id>` | Edita un gasto |
 | DELETE | `/api/expenses/<id>` | Borra un gasto |
-| GET | `/api/incomes?month=YYYY-MM&category_id=N&limit=N` | Lista de ingresos, más recientes primero (filtros opcionales; `limit` de 1 a 100) |
+| GET | `/api/incomes?month=YYYY-MM&category_id=N&limit=N&q=texto&date_from=YYYY-MM-DD&date_to=YYYY-MM-DD&min_amount=N&max_amount=N` | Lista de ingresos, más recientes primero. Filtros opcionales y combinables: `q` busca en la descripción y el nombre de la categoría (sin distinguir mayúsculas, máx. 100 caracteres); fechas y montos incluyen ambos extremos; `limit` de 1 a 100. Un filtro inválido da 400 con todos los errores juntos |
 | POST | `/api/incomes` | Crea un ingreso `{amount, description, date, category_id}` |
 | PUT | `/api/incomes/<id>` | Edita un ingreso |
 | DELETE | `/api/incomes/<id>` | Borra un ingreso |

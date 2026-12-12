@@ -2,8 +2,18 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
-import { Category, Granularity, PeriodTotals, Summary, Transaction, api, isUnauthorized } from "@/lib/api";
+import {
+  ApiError,
+  Category,
+  Granularity,
+  PeriodTotals,
+  Summary,
+  Transaction,
+  api,
+  isUnauthorized,
+} from "@/lib/api";
 import { currentMonth, todayISO } from "@/lib/dates";
+import { EMPTY_FILTERS, TransactionFilters, toListOptions } from "@/lib/transaction-filters";
 import { VIEWS, View } from "@/lib/views";
 import BudgetsCard from "./BudgetsCard";
 import CategoryDonutChart from "./CategoryDonutChart";
@@ -27,6 +37,9 @@ const SECTION_TABS = [
   { value: "categorias" as const, label: "Categorías", icon: <TagIcon /> },
 ];
 
+/** Espera tras la última tecla antes de pedir la lista filtrada al backend */
+const FILTER_DEBOUNCE_MS = 300;
+
 const primaryButton =
   "rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700";
 
@@ -45,6 +58,11 @@ export default function TransactionsSection({ view }: { view: View }) {
   const [categoryFilter, setCategoryFilter] = useState(0); // 0 = todas
   const [categories, setCategories] = useState<Category[]>([]);
   const [items, setItems] = useState<Transaction[]>([]);
+  // `filters` se actualiza en cada tecla (lo que se ve en los campos); `appliedFilters` es
+  // la misma copia pero con un retraso, para no pedir la lista al backend por cada letra.
+  const [filters, setFilters] = useState<TransactionFilters>(EMPTY_FILTERS);
+  const [appliedFilters, setAppliedFilters] = useState<TransactionFilters>(EMPTY_FILTERS);
+  const [filterError, setFilterError] = useState("");
   const [summary, setSummary] = useState<Summary | null>(null);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -66,17 +84,45 @@ export default function TransactionsSection({ view }: { view: View }) {
   const goToLogin = () => router.replace("/login");
 
   useEffect(() => {
+    const timer = setTimeout(() => setAppliedFilters(filters), FILTER_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [filters]);
+
+  // La lista de Movimientos va en su propio efecto: buscar o filtrar no tiene por qué volver
+  // a pedir categorías, resumen e historial (y estos no dependen de los filtros).
+  useEffect(() => {
+    let cancelled = false;
+    resource
+      .list({ ...toListOptions(appliedFilters, month), categoryId: categoryFilter || undefined })
+      .then((list) => {
+        if (cancelled) return;
+        setItems(list);
+        setFilterError("");
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (isUnauthorized(err)) router.replace("/login");
+        // 400 = filtro inválido (ej. "desde" posterior a "hasta"): se muestra junto a la lista
+        else if (err instanceof ApiError && err.status === 400) {
+          setItems([]);
+          setFilterError(err.message);
+        } else setError("No se pudo conectar con el servidor. ¿Está el backend en marcha?");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [router, resource, month, categoryFilter, appliedFilters, version]);
+
+  useEffect(() => {
     let cancelled = false;
     Promise.all([
       api.categories(),
-      resource.list({ month, categoryId: categoryFilter || undefined }),
       api.summary(month),
       api.history(pendingGranularity, DEFAULT_PERIODS[pendingGranularity], todayISO()),
     ])
-      .then(([cats, list, sum, hist]) => {
+      .then(([cats, sum, hist]) => {
         if (cancelled) return;
         setCategories(cats.filter((c) => c.kind === config.kind));
-        setItems(list);
         setSummary(sum);
         setHistory(hist);
         setError("");
@@ -89,7 +135,7 @@ export default function TransactionsSection({ view }: { view: View }) {
     return () => {
       cancelled = true;
     };
-  }, [router, resource, config.kind, month, categoryFilter, pendingGranularity, version]);
+  }, [router, config.kind, month, pendingGranularity, version]);
 
   function closeTransactionModal() {
     setAddOpen(false);
@@ -192,6 +238,10 @@ export default function TransactionsSection({ view }: { view: View }) {
           categories={categories}
           filter={categoryFilter}
           onFilterChange={setCategoryFilter}
+          filters={filters}
+          onFiltersChange={setFilters}
+          month={month}
+          filterError={filterError}
           amountClass={config.amountClass}
           onEdit={setEditing}
           onDelete={remove}
