@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from . import db
 
 EXPENSE = "expense"
@@ -60,6 +62,7 @@ class Category(db.Model):
     expenses = db.relationship("Expense", back_populates="category")
     incomes = db.relationship("Income", back_populates="category")
     recurring_transactions = db.relationship("RecurringTransaction", back_populates="category")
+    installment_plans = db.relationship("InstallmentPlan", back_populates="category")
 
     def to_dict(self):
         return {
@@ -174,9 +177,6 @@ class Income(db.Model):
 
 class Expense(db.Model):
     __tablename__ = "expenses"
-    __table_args__ = (
-        db.UniqueConstraint("recurring_id", "date", name="uq_expenses_recurring_date"),
-    )
 
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), index=True)
@@ -190,11 +190,28 @@ class Expense(db.Model):
         db.Integer, db.ForeignKey("recurring_transactions.id", ondelete="SET NULL"), index=True
     )
     account_id = db.Column(db.Integer, db.ForeignKey("accounts.id"), nullable=False, index=True)
+    # Cuota de una compra en cuotas (ver InstallmentPlan): número de cuota, de 1 a N.
+    # NULL en los gastos normales. Borrar el plan borra sus cuotas (routes/installments.py).
+    installment_plan_id = db.Column(
+        db.Integer, db.ForeignKey("installment_plans.id"), index=True
+    )
+    installment_number = db.Column(db.Integer)
 
     category = db.relationship("Category", back_populates="expenses")
     account = db.relationship("Account")
+    installment_plan = db.relationship("InstallmentPlan")
+
+    __table_args__ = (
+        db.UniqueConstraint("recurring_id", "date", name="uq_expenses_recurring_date"),
+        db.UniqueConstraint(
+            "installment_plan_id",
+            "installment_number",
+            name="uq_expenses_installment_plan_number",
+        ),
+    )
 
     def to_dict(self):
+        plan = self.installment_plan
         return {
             "id": self.id,
             "amount": str(self.amount),
@@ -205,6 +222,63 @@ class Expense(db.Model):
             "recurring_id": self.recurring_id,
             "account_id": self.account_id,
             "account": self.account.name,
+            "installment": (
+                {"plan_id": plan.id, "number": self.installment_number, "total": plan.installments}
+                if plan is not None
+                else None
+            ),
+        }
+
+
+# Compra en cuotas (típicamente con tarjeta): un monto total que se paga en N cuotas
+# mensuales. Igual que las recurrentes, no hay tarea programada: `app/installments.py`
+# genera cada cuota como un Expense real cuando llega su mes (al entrar a la app o al
+# crear/editar el plan). Las cuotas que faltan no existen todavía como gastos: se calculan.
+class InstallmentPlan(db.Model):
+    __tablename__ = "installment_plans"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), index=True)
+    description = db.Column(db.String(200), nullable=False)
+    total_amount = db.Column(db.Numeric(12, 2), nullable=False)
+    installments = db.Column(db.Integer, nullable=False)
+    # Fecha de la compra = fecha de la primera cuota; las siguientes caen el mismo día de
+    # los meses siguientes (o el último día, si el mes es más corto).
+    first_date = db.Column(db.Date, nullable=False)
+    category_id = db.Column(
+        db.Integer, db.ForeignKey("categories.id"), nullable=False, index=True
+    )
+    account_id = db.Column(db.Integer, db.ForeignKey("accounts.id"), nullable=False, index=True)
+    created_at = db.Column(
+        db.DateTime(timezone=True), nullable=False, server_default=db.func.now()
+    )
+
+    category = db.relationship("Category", back_populates="installment_plans")
+    account = db.relationship("Account")
+
+    def to_dict(self, generated=0):
+        """`generated`: cuántas cuotas ya existen como gastos (lo calcula la ruta)."""
+        from .installments import installment_amounts, installment_date
+
+        amounts = installment_amounts(self.total_amount, self.installments)
+        pending = self.installments - generated
+        return {
+            "id": self.id,
+            "description": self.description,
+            "total_amount": str(self.total_amount),
+            "installments": self.installments,
+            "installment_amount": str(amounts[-1]),
+            "first_date": self.first_date.isoformat(),
+            "category_id": self.category_id,
+            "category": self.category.name,
+            "account_id": self.account_id,
+            "account": self.account.name,
+            "generated": generated,
+            "pending": pending,
+            "pending_amount": str(sum(amounts[generated:], Decimal("0"))),
+            "next_date": (
+                installment_date(self.first_date, generated + 1).isoformat() if pending else None
+            ),
         }
 
 

@@ -19,7 +19,7 @@ Todas las rutas, salvo `/api/health`, `/api/auth/register` y `/api/auth/login`, 
 | GET | `/api/expenses?month=YYYY-MM&category_id=N&account_id=N&limit=N&q=texto&date_from=YYYY-MM-DD&date_to=YYYY-MM-DD&min_amount=N&max_amount=N` | Lista de gastos, más recientes primero. Filtros opcionales y combinables: `q` busca en la descripción y el nombre de la categoría (sin distinguir mayúsculas, máx. 100 caracteres); fechas y montos incluyen ambos extremos; `limit` de 1 a 100. Un filtro inválido da 400 con todos los errores juntos |
 | POST | `/api/expenses` | Crea un gasto `{amount, description, date, category_id, account_id}` (`account_id` opcional: sin él va a la cuenta más antigua del usuario) |
 | PUT | `/api/expenses/<id>` | Edita un gasto |
-| DELETE | `/api/expenses/<id>` | Borra un gasto |
+| DELETE | `/api/expenses/<id>` | Borra un gasto; 409 si es una cuota de una compra en cuotas (se borra la compra entera) |
 | GET | `/api/incomes?month=YYYY-MM&category_id=N&account_id=N&limit=N&q=texto&date_from=YYYY-MM-DD&date_to=YYYY-MM-DD&min_amount=N&max_amount=N` | Lista de ingresos, más recientes primero. Filtros opcionales y combinables: `q` busca en la descripción y el nombre de la categoría (sin distinguir mayúsculas, máx. 100 caracteres); fechas y montos incluyen ambos extremos; `limit` de 1 a 100. Un filtro inválido da 400 con todos los errores juntos |
 | POST | `/api/incomes` | Crea un ingreso `{amount, description, date, category_id, account_id}` (`account_id` opcional, igual que en gastos) |
 | PUT | `/api/incomes/<id>` | Edita un ingreso |
@@ -27,15 +27,19 @@ Todas las rutas, salvo `/api/health`, `/api/auth/register` y `/api/auth/login`, 
 | GET | `/api/categories?kind=expense\|income` | Lista de categorías (filtro opcional por tipo) |
 | POST | `/api/categories` | Crea una categoría `{name, kind}` (`kind` por defecto: `expense`) |
 | PUT | `/api/categories/<id>` | Edita `{name}` y/o `{budget}`: solo cambia lo que venga. `budget` pone o quita (`null`) el presupuesto mensual, solo en categorías de gasto; un `name` repetido del mismo tipo da 409 |
-| DELETE | `/api/categories/<id>` | Borra una categoría (si no tiene movimientos ni plantillas recurrentes) |
+| DELETE | `/api/categories/<id>` | Borra una categoría (si no tiene movimientos, plantillas recurrentes ni compras en cuotas) |
 | GET | `/api/recurring?kind=expense\|income` | Lista de plantillas recurrentes (activas y pausadas) |
 | POST | `/api/recurring` | Crea una plantilla `{amount, description, category_id, day_of_month, kind, active, account_id}` (`active` por defecto: `true`; `account_id` opcional, es la cuenta donde se cargan los movimientos que genera); genera de una el mes actual |
 | PUT | `/api/recurring/<id>` | Edita una plantilla (mismos campos); si queda activa, pone al día lo que falte |
 | DELETE | `/api/recurring/<id>` | Borra una plantilla; los movimientos que ya generó no se borran, quedan sueltos |
+| GET | `/api/installments` | Compras en cuotas: primero las que tienen cuotas pendientes. Cada una trae `generated` (cuotas ya cargadas como gastos), `pending`, `pending_amount`, `installment_amount` y `next_date` |
+| POST | `/api/installments` | Crea una compra en cuotas `{total_amount, installments, description, first_date, category_id, account_id}` (`installments` de 2 a 72; `first_date` = fecha de compra y de la 1.ª cuota; `account_id` opcional). Cada cuota se genera como gasto cuando llega su mes (las ya vencidas, de una); los centavos del redondeo van en la primera. Los gastos que son cuotas traen `installment: {plan_id, number, total}` |
+| PUT | `/api/installments/<id>` | Edita la compra (mismos campos) y recalcula desde cero las cuotas ya generadas |
+| DELETE | `/api/installments/<id>` | Borra la compra y todas sus cuotas ya generadas |
 | GET | `/api/accounts` | Cuentas del usuario (efectivo, banco, tarjeta…) con su saldo: saldo inicial + ingresos - gastos + transferencias recibidas - enviadas |
 | POST | `/api/accounts` | Crea una cuenta `{name, kind, initial_balance}` (`kind`: `cash`, `bank`, `card`, `wallet` u `other`; `initial_balance` puede ser negativo); un nombre repetido da 409 |
 | PUT | `/api/accounts/<id>` | Edita `{name}`, `{kind}` y/o `{initial_balance}`: solo cambia lo que venga |
-| DELETE | `/api/accounts/<id>` | Borra una cuenta; 409 si es la única o si tiene movimientos, plantillas o transferencias |
+| DELETE | `/api/accounts/<id>` | Borra una cuenta; 409 si es la única o si tiene movimientos, plantillas, compras en cuotas o transferencias |
 | GET | `/api/transfers?month=YYYY-MM&account_id=N` | Transferencias entre cuentas, más recientes primero (filtros opcionales; `account_id` = origen o destino) |
 | POST | `/api/transfers` | Crea una transferencia `{from_account_id, to_account_id, amount, date, description}` (descripción opcional, por defecto "Transferencia"); no cuenta como gasto ni ingreso |
 | PUT | `/api/transfers/<id>` | Edita una transferencia (mismos campos) |

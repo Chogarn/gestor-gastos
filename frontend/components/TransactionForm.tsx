@@ -1,8 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Account, ApiError, Category, Transaction, TransactionInput } from "@/lib/api";
+import {
+  Account,
+  ApiError,
+  Category,
+  InstallmentPlanInput,
+  Transaction,
+  TransactionInput,
+} from "@/lib/api";
 import { todayISO } from "@/lib/dates";
+import { MAX_INSTALLMENTS, MIN_INSTALLMENTS, splitInstallments } from "@/lib/installments";
+import { useFormatMoney } from "@/lib/user-context";
 import AccountSelect from "./AccountSelect";
 
 type Props = {
@@ -12,6 +21,9 @@ type Props = {
   accounts: Account[];
   editing: Transaction | null;
   onSubmit: (data: TransactionInput) => Promise<void>;
+  /** Si se pasa (solo al crear un gasto), aparece la opción "Pagar en cuotas": el monto
+   * pasa a ser el total y se crea una compra en cuotas en vez de un gasto. */
+  onSubmitInstallments?: (data: InstallmentPlanInput) => Promise<void>;
   onCancel: () => void;
 };
 
@@ -24,10 +36,18 @@ export default function TransactionForm({
   accounts,
   editing,
   onSubmit,
+  onSubmitInstallments,
   onCancel,
 }: Props) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const formatMoney = useFormatMoney();
+  // Solo para el adelanto "6 cuotas de $200": el formulario en sí sigue sin controlar
+  const [inInstallments, setInInstallments] = useState(false);
+  const [installments, setInstallments] = useState(3);
+  const [amount, setAmount] = useState(editing?.amount ?? "");
+  const canSplit = Boolean(onSubmitInstallments) && !editing;
+  const split = inInstallments ? splitInstallments(amount, installments) : null;
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -35,15 +55,30 @@ export default function TransactionForm({
     const data = new FormData(form);
     setSaving(true);
     setError("");
+    const common = {
+      description: String(data.get("description")),
+      category_id: Number(data.get("category_id")),
+      account_id: Number(data.get("account_id")) || undefined,
+    };
     try {
-      await onSubmit({
-        amount: String(data.get("amount")),
-        description: String(data.get("description")),
-        date: String(data.get("date")),
-        category_id: Number(data.get("category_id")),
-        account_id: Number(data.get("account_id")) || undefined,
-      });
-      if (!editing) form.reset();
+      if (canSplit && inInstallments && onSubmitInstallments) {
+        await onSubmitInstallments({
+          ...common,
+          total_amount: String(data.get("amount")),
+          installments,
+          first_date: String(data.get("date")),
+        });
+      } else {
+        await onSubmit({
+          ...common,
+          amount: String(data.get("amount")),
+          date: String(data.get("date")),
+        });
+      }
+      if (!editing) {
+        form.reset();
+        setAmount("");
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "No se pudo guardar");
     } finally {
@@ -74,9 +109,11 @@ export default function TransactionForm({
         type="number"
         step="0.01"
         min="0.01"
-        placeholder="Monto"
+        placeholder={inInstallments ? "Monto total" : "Monto"}
+        aria-label={inInstallments ? "Monto total" : "Monto"}
         required
         defaultValue={editing?.amount}
+        onChange={(e) => setAmount(e.target.value)}
         className={inputClass}
       />
       <input
@@ -105,6 +142,46 @@ export default function TransactionForm({
         className={inputClass}
       />
 
+      {canSplit && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm sm:col-span-2">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={inInstallments}
+              onChange={(e) => setInInstallments(e.target.checked)}
+            />
+            Pagar en cuotas
+          </label>
+          {inInstallments && (
+            <>
+              <label className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={MIN_INSTALLMENTS}
+                  max={MAX_INSTALLMENTS}
+                  step="1"
+                  required
+                  value={installments}
+                  onChange={(e) => setInstallments(Number(e.target.value))}
+                  className={`${inputClass} w-20`}
+                />
+                cuotas
+              </label>
+              {split && (
+                <span className="text-zinc-500">
+                  de {formatMoney(split[1])}
+                  {split[0] !== split[1] && <> (la primera, {formatMoney(split[0])})</>}
+                </span>
+              )}
+              <p className="w-full text-xs text-zinc-500">
+                La primera cuota se carga en la fecha elegida y las demás el mismo día de cada
+                mes siguiente, a medida que llegan.
+              </p>
+            </>
+          )}
+        </div>
+      )}
+
       {error && (
         <p role="alert" className="text-sm text-red-600 sm:col-span-2">
           {error}
@@ -117,7 +194,7 @@ export default function TransactionForm({
           disabled={saving || categories.length === 0}
           className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
         >
-          {editing ? "Guardar cambios" : `Añadir ${noun}`}
+          {editing ? "Guardar cambios" : inInstallments ? "Añadir compra en cuotas" : `Añadir ${noun}`}
         </button>
         {editing && (
           <button

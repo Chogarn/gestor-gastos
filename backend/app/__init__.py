@@ -46,6 +46,7 @@ def create_app(config=None):
     from .routes.categories import bp as categories_bp
     from .routes.expenses import bp as expenses_bp
     from .routes.incomes import bp as incomes_bp
+    from .routes.installments import bp as installments_bp
     from .routes.profile import bp as profile_bp
     from .routes.recurring import bp as recurring_bp
     from .routes.summary import bp as summary_bp
@@ -56,6 +57,7 @@ def create_app(config=None):
         categories_bp,
         expenses_bp,
         incomes_bp,
+        installments_bp,
         profile_bp,
         recurring_bp,
         summary_bp,

@@ -54,6 +54,18 @@ def update_expense(expense_id):
 @bp.delete("/expenses/<int:expense_id>")
 def delete_expense(expense_id):
     expense = get_owned_or_404(Expense, expense_id)
+    if expense.installment_plan_id is not None:
+        # Borrarla sola dejaría la compra con un hueco (y la generación no la repondría):
+        # las cuotas se borran todas juntas, borrando la compra.
+        return (
+            jsonify(
+                errors={
+                    "expense": "Es una cuota de una compra en cuotas: borra la compra entera "
+                    "desde Presupuestos → Cuotas"
+                }
+            ),
+            409,
+        )
     db.session.delete(expense)
     db.session.commit()
     return "", 204

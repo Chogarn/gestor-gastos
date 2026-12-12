@@ -302,3 +302,48 @@ def validate_transfer(data):
         "from_account_id": from_id,
         "to_account_id": to_id,
     }
+
+
+MIN_INSTALLMENTS = 2
+MAX_INSTALLMENTS = 72
+
+
+def validate_installment_plan(data):
+    """Compra en cuotas: monto total, cantidad de cuotas (2 a 72; una sola cuota es un gasto
+    normal), descripción, fecha de compra (= primera cuota), categoría y cuenta opcional."""
+    data = data or {}
+    errors = {}
+    total = _validate_amount({"amount": data.get("total_amount")}, {})
+    if total is None:
+        errors["total_amount"] = "Debe ser un número mayor que 0"
+    description = _validate_description(data, errors)
+
+    try:
+        first_date = date.fromisoformat(data.get("first_date"))
+    except (TypeError, ValueError):
+        errors["first_date"] = "Formato esperado: YYYY-MM-DD"
+        first_date = None
+
+    installments = data.get("installments")
+    if not _is_id(installments) or not MIN_INSTALLMENTS <= installments <= MAX_INSTALLMENTS:
+        errors["installments"] = (
+            f"Debe ser un número entre {MIN_INSTALLMENTS} y {MAX_INSTALLMENTS}"
+        )
+    elif total is not None and total < Decimal("0.01") * installments:
+        errors["total_amount"] = "Es muy poco para dividirlo en tantas cuotas"
+
+    category_id = data.get("category_id")
+    if not _is_id(category_id):
+        errors["category_id"] = "Debe ser un id de categoría"
+    account_id = _validate_account_id(data, errors)
+
+    if errors:
+        raise ValidationError(errors)
+    return {
+        "total_amount": total,
+        "description": description,
+        "first_date": first_date,
+        "installments": installments,
+        "category_id": category_id,
+        "account_id": account_id,
+    }

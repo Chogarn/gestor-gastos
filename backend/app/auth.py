@@ -5,6 +5,7 @@ from datetime import date
 from flask import abort, g, jsonify, session
 
 from . import db
+from .installments import generate_due_installments
 from .models import User
 from .recurring import generate_due_recurring
 
@@ -59,10 +60,12 @@ def require_login():
     g.user = user
 
     # Al entrar a la app (como mucho una vez por día por sesión) se ponen al día los gastos
-    # e ingresos recurrentes: no hay ninguna tarea programada, esto es lo que los genera.
+    # e ingresos recurrentes y las cuotas: no hay ninguna tarea programada, esto es lo que
+    # los genera.
     today = date.today().isoformat()
     if session.get("recurring_checked") != today:
         generate_due_recurring(user.id)
+        generate_due_installments(user.id)
         session["recurring_checked"] = today
 
 

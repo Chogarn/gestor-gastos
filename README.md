@@ -33,6 +33,7 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
 - **Presupuestos por categoría** con barra de progreso que pasa de verde a ámbar (80 %) y a rojo al superarse.
 - **Cuentas** (efectivo, banco, tarjeta, billetera virtual) con saldo propio, y **transferencias** entre ellas que no cuentan como gasto ni ingreso.
 - **Movimientos recurrentes** (sueldo, alquiler, suscripciones…) que se generan solos cada mes, con pausa y reanudación.
+- **Compras en cuotas**: una compra de 1.200 en 6 cuotas se carga una vez y cada mes aparece su cuota como gasto, con lo que falta pagar y la próxima cuota a la vista.
 - **Perfil**: nombre, moneda de visualización (10 monedas), estadísticas y cambio de contraseña.
 - **Modo claro/oscuro** sin parpadeo al cargar, y diseño responsive con navegación inferior en el móvil.
 
@@ -50,7 +51,7 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
 
 - **Sesiones con cookie firmada, sin tabla de sesiones ni JWT.** La cookie lleva el id de usuario, una huella del hash de la contraseña y una versión de sesión. Cambiar la contraseña invalida al instante las demás sesiones, y cerrar sesión invalida *todas* las copias de la cookie (incluida una robada), sin guardar estado en el servidor.
 - **Proxy de mismo origen.** El navegador solo habla con Next.js, que reenvía `/api/*` al backend por la red interna de Docker. El backend nunca se expone a internet y la cookie es de un único origen (`HttpOnly`, `SameSite=Lax`).
-- **Recurrentes sin scheduler.** No hay cron ni Celery: los movimientos recurrentes se generan de forma perezosa al entrar a la app (como mucho una vez al día por sesión), poniéndose al día aunque el servidor haya estado apagado varios meses. Los tests simulan el paso del tiempo inyectando la fecha.
+- **Recurrentes y cuotas sin scheduler.** No hay cron ni Celery: los movimientos recurrentes y las cuotas se generan de forma perezosa al entrar a la app (como mucho una vez al día por sesión), poniéndose al día aunque el servidor haya estado apagado varios meses. Los tests simulan el paso del tiempo inyectando la fecha.
 - **Aislamiento por usuario y sin filtrar existencia.** Todas las consultas filtran por el usuario de la sesión, y un recurso ajeno responde 404 (no 403), para no revelar que existe.
 - **Migraciones portables escritas a mano** (Alembic con `batch_alter_table` y restricciones con nombre explícito), para que funcionen igual en PostgreSQL y en SQLite.
 - **Seguridad**: contraseñas con scrypt y rechazo de contraseñas comunes, límite de intentos por cuenta, CSP y cabeceras de seguridad, contenedores sin root, dependencias fijadas y auditadas en CI, y scripts de copia de seguridad y restauración de la base de datos.
@@ -127,6 +128,7 @@ docs/           referencia de la API y capturas
 - **Cuentas de usuario:** al registrarse se crean las categorías por defecto (Comida, Transporte, Hogar, Ocio, Otros; Salario, Freelance, Inversiones, Otros) y una cuenta "Cuenta principal". La sesión dura 30 días; cambiar `SECRET_KEY` cierra todas las sesiones.
 - **Moneda:** cada usuario elige la suya desde el perfil; solo cambia cómo se muestran los importes, no los convierte.
 - **Recurrentes:** pausar una plantilla deja de generar sin borrar nada; al reanudarla se pone al día de una vez. Editar o borrar una plantilla no toca los movimientos que ya generó.
+- **Cuotas:** a diferencia de las recurrentes, una compra en cuotas es una sola compra: editarla recalcula las cuotas ya cargadas y borrarla las borra todas. Una cuota suelta se puede editar (por ejemplo, para sumarle intereses) pero no borrar.
 - **Categorías:** borrar una pide confirmación, y el servidor lo rechaza si tiene movimientos o plantillas asociadas.
 - **Datos:** viven en el volumen `pgdata` y sobreviven a `docker compose down` (`docker compose down -v` los borra).
 

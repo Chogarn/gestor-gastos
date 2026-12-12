@@ -1,6 +1,13 @@
 "use client";
 
-import { Category, Transaction, TransactionInput, api, isUnauthorized } from "@/lib/api";
+import {
+  Category,
+  InstallmentPlanInput,
+  Transaction,
+  TransactionInput,
+  api,
+  isUnauthorized,
+} from "@/lib/api";
 import { useAccounts } from "@/lib/accounts";
 import { VIEWS, View } from "@/lib/views";
 import Modal from "./Modal";
@@ -32,9 +39,16 @@ export default function TransactionModal({
   const accounts = useAccounts();
 
   async function save(data: TransactionInput) {
+    await run(() => (editing ? resource.update(editing.id, data) : resource.create(data)));
+  }
+
+  async function saveInstallments(data: InstallmentPlanInput) {
+    await run(() => api.installments.create(data));
+  }
+
+  async function run(action: () => Promise<unknown>) {
     try {
-      if (editing) await resource.update(editing.id, data);
-      else await resource.create(data);
+      await action();
     } catch (err) {
       // El formulario ya muestra el error de validación; solo se gestiona la sesión caducada
       if (!isUnauthorized(err)) throw err;
@@ -56,6 +70,8 @@ export default function TransactionModal({
           accounts={accounts}
           editing={editing}
           onSubmit={save}
+          // Las compras en cuotas son solo gastos, y se crean (no se editan) desde acá
+          onSubmitInstallments={view === "expenses" && !editing ? saveInstallments : undefined}
           onCancel={onClose}
         />
       )}

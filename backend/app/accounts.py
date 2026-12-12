@@ -5,7 +5,15 @@ from decimal import Decimal
 
 from . import db
 from .auth import current_user_id
-from .models import DEFAULT_ACCOUNT_NAME, Account, Expense, Income, RecurringTransaction, Transfer
+from .models import (
+    DEFAULT_ACCOUNT_NAME,
+    Account,
+    Expense,
+    Income,
+    InstallmentPlan,
+    RecurringTransaction,
+    Transfer,
+)
 from .schemas import ValidationError
 
 
@@ -62,11 +70,12 @@ def account_balances(user_id):
 
 
 def account_in_use(account):
-    """True si algún movimiento, plantilla o transferencia usa la cuenta."""
+    """True si algún movimiento, plantilla, compra en cuotas o transferencia usa la cuenta."""
     checks = (
         Expense.query.filter_by(account_id=account.id),
         Income.query.filter_by(account_id=account.id),
         RecurringTransaction.query.filter_by(account_id=account.id),
+        InstallmentPlan.query.filter_by(account_id=account.id),
         Transfer.query.filter(
             (Transfer.from_account_id == account.id) | (Transfer.to_account_id == account.id)
         ),

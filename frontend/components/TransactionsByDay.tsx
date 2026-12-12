@@ -56,6 +56,9 @@ export default function TransactionsByDay({
                     <p className="truncate text-sm font-medium">{t.category}</p>
                     <p className="truncate text-xs text-zinc-500">
                       {t.description}
+                      {t.installment && (
+                        <> · cuota {t.installment.number}/{t.installment.total}</>
+                      )}
                       {showAccount && <> · {t.account}</>}
                     </p>
                   </div>
@@ -82,27 +85,34 @@ export default function TransactionsByDay({
                         <path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
                       </svg>
                     </button>
-                    <button
-                      onClick={() => onDelete(t)}
-                      aria-label={`Borrar ${t.description}`}
-                      className="rounded-md p-1.5 text-red-600 hover:bg-zinc-100 dark:hover:bg-zinc-900"
-                    >
-                      <svg
-                        aria-hidden="true"
-                        viewBox="0 0 24 24"
-                        width="16"
-                        height="16"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
+                    {/* Una cuota no se borra suelta: se borra la compra entera, desde
+                        Presupuestos → Cuotas (el backend también lo impide, con un 409).
+                        El hueco del mismo ancho mantiene los montos alineados. */}
+                    {t.installment ? (
+                      <span aria-hidden="true" className="w-7" />
+                    ) : (
+                      <button
+                        onClick={() => onDelete(t)}
+                        aria-label={`Borrar ${t.description}`}
+                        className="rounded-md p-1.5 text-red-600 hover:bg-zinc-100 dark:hover:bg-zinc-900"
                       >
-                        <path d="M3 6h18" />
-                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-                        <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                      </svg>
-                    </button>
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 24 24"
+                          width="16"
+                          height="16"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M3 6h18" />
+                          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+                          <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                        </svg>
+                      </button>
+                    )}
                   </div>
                 </li>
               ))}

@@ -77,7 +77,12 @@ def update_category(category_id):
 @bp.delete("/categories/<int:category_id>")
 def delete_category(category_id):
     category = get_owned_or_404(Category, category_id)
-    if category.expenses or category.incomes or category.recurring_transactions:
+    if (
+        category.expenses
+        or category.incomes
+        or category.recurring_transactions
+        or category.installment_plans
+    ):
         return (
             jsonify(errors={"category": "Tiene movimientos asociados, no se puede borrar"}),
             409,

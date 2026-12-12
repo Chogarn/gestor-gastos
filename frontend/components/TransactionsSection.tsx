@@ -22,6 +22,7 @@ import CategoryManager from "./CategoryManager";
 import EvolutionChart, { DEFAULT_PERIODS } from "./EvolutionChart";
 import { ChartIcon, ListIcon, TagIcon, TargetIcon, TrendIcon } from "./icons";
 import MonthPicker from "./MonthPicker";
+import InstallmentSection from "./InstallmentSection";
 import RecurringSection from "./RecurringSection";
 import { TabList, TabPanel } from "./Tabs";
 import TransactionList from "./TransactionList";
@@ -152,7 +153,8 @@ export default function TransactionsSection({ view }: { view: View }) {
       await resource.remove(item.id);
     } catch (err) {
       if (isUnauthorized(err)) goToLogin();
-      else setError("No se pudo borrar");
+      // 409 trae el motivo (p. ej. una cuota suelta, que no se puede borrar)
+      else setError(err instanceof ApiError && err.status === 409 ? err.message : "No se pudo borrar");
       return;
     }
     if (editing?.id === item.id) setEditing(null);
@@ -214,6 +216,16 @@ export default function TransactionsSection({ view }: { view: View }) {
             <h2 className="mb-4 font-medium">Recurrentes</h2>
             <RecurringSection view={view} onUnauthorized={goToLogin} />
           </div>
+          {view === "expenses" && (
+            <div>
+              <h2 className="mb-4 font-medium">Cuotas</h2>
+              <InstallmentSection
+                categories={categories}
+                onChanged={reload}
+                onUnauthorized={goToLogin}
+              />
+            </div>
+          )}
         </div>
       </TabPanel>
 

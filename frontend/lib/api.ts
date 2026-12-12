@@ -37,10 +37,48 @@ export type Transaction = {
   account_id: number;
   /** Nombre de la cuenta */
   account: string;
+  /** Solo en gastos: si es una cuota de una compra en cuotas, cuál (si no, `null`) */
+  installment?: { plan_id: number; number: number; total: number } | null;
 };
 
 /** `account_id` opcional: sin él, el backend usa la cuenta más antigua del usuario */
-export type TransactionInput = Omit<Transaction, "id" | "category" | "account" | "account_id"> & {
+export type TransactionInput = Omit<
+  Transaction,
+  "id" | "category" | "account" | "account_id" | "installment"
+> & {
+  account_id?: number;
+};
+
+/** Compra en cuotas (ver `/installments`): cada cuota se genera como un gasto cuando llega
+ * su mes; las que faltan solo existen como `pending`/`pending_amount`. */
+export type InstallmentPlan = {
+  id: number;
+  description: string;
+  total_amount: string;
+  /** Cantidad total de cuotas (2 a 72) */
+  installments: number;
+  /** Monto de cada cuota (la primera puede llevar unos centavos más por el redondeo) */
+  installment_amount: string;
+  /** Fecha de compra = fecha de la primera cuota (YYYY-MM-DD) */
+  first_date: string;
+  category_id: number;
+  category: string;
+  account_id: number;
+  account: string;
+  /** Cuotas que ya son gastos */
+  generated: number;
+  pending: number;
+  pending_amount: string;
+  /** Fecha de la próxima cuota, o `null` si ya se generaron todas */
+  next_date: string | null;
+};
+
+export type InstallmentPlanInput = {
+  description: string;
+  total_amount: string;
+  installments: number;
+  first_date: string;
+  category_id: number;
   account_id?: number;
 };
 
@@ -245,6 +283,20 @@ export const api = {
         body: JSON.stringify(data),
       }),
     remove: (id: number) => request<void>(`/recurring/${id}`, { method: "DELETE" }),
+  },
+
+  installments: {
+    list: () => request<InstallmentPlan[]>("/installments"),
+    create: (data: InstallmentPlanInput) =>
+      request<InstallmentPlan>("/installments", { method: "POST", body: JSON.stringify(data) }),
+    /** Recalcula todas las cuotas ya generadas con los datos nuevos */
+    update: (id: number, data: InstallmentPlanInput) =>
+      request<InstallmentPlan>(`/installments/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(data),
+      }),
+    /** Borra también las cuotas ya generadas */
+    remove: (id: number) => request<void>(`/installments/${id}`, { method: "DELETE" }),
   },
 
   accounts: {
