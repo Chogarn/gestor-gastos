@@ -192,6 +192,11 @@ export const api = {
 };
 
 /** La moneda real sale de `user.currency` (ver `useFormatMoney` en `lib/user-context.tsx`);
- * "USD" acá es solo un valor de respaldo antes de tener el usuario cargado. */
+ * "USD" acá es solo un valor de respaldo antes de tener el usuario cargado.
+ * `useGrouping: "always"`: la regla del español genérico no separa los miles en números de
+ * 4 cifras ("1405,28"), pero sí en los de 5 ("12.405,28") — en una lista de montos eso se
+ * lee desparejo, así que se fuerza el separador siempre ("1.405,28"). */
 export const formatMoney = (value: string | number, currency: string = "USD") =>
-  new Intl.NumberFormat("es", { style: "currency", currency }).format(Number(value));
+  new Intl.NumberFormat("es", { style: "currency", currency, useGrouping: "always" }).format(
+    Number(value),
+  );

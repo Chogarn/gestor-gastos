@@ -10,6 +10,7 @@ import CategoryDonutChart from "./CategoryDonutChart";
 import CategoryManager from "./CategoryManager";
 import EvolutionChart, { DEFAULT_PERIODS } from "./EvolutionChart";
 import { ChartIcon, ListIcon, TagIcon, TargetIcon, TrendIcon } from "./icons";
+import MonthPicker from "./MonthPicker";
 import RecurringSection from "./RecurringSection";
 import { TabList, TabPanel } from "./Tabs";
 import TransactionList from "./TransactionList";
@@ -26,8 +27,6 @@ const SECTION_TABS = [
   { value: "categorias" as const, label: "Categorías", icon: <TagIcon /> },
 ];
 
-const controlClass =
-  "rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700";
 const primaryButton =
   "rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700";
 
@@ -122,13 +121,7 @@ export default function TransactionsSection({ view }: { view: View }) {
     // pb-28: deja lugar para que la barra de pestañas fija abajo no tape el contenido
     <main className="mx-auto w-full max-w-6xl space-y-6 px-6 pt-6 pb-28">
       <header className="flex flex-wrap items-center justify-end gap-4">
-        <input
-          type="month"
-          value={month}
-          onChange={(e) => e.target.value && setMonth(e.target.value)}
-          aria-label="Mes"
-          className={controlClass}
-        />
+        <MonthPicker value={month} onChange={setMonth} />
       </header>
 
       {error && (

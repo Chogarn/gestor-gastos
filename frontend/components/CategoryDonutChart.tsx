@@ -160,9 +160,18 @@ export default function CategoryDonutChart({ title, rows, emptyText, categories 
                     </span>
                   </span>
                 </div>
+                {/* Sin texto al lado, la barra se confundía con el % del total (una
+                    categoría chica con presupuesto chico tenía la barra más larga). */}
                 {budget != null && (
-                  <div className="mt-1.5">
+                  <div className="mt-1.5 pl-4.5">
                     <BudgetBar spent={a.amount} budget={budget} label={`Presupuesto de ${a.label}`} />
+                    <p
+                      className={`mt-1 text-xs tabular-nums ${
+                        a.amount > budget ? "text-red-600 dark:text-red-400" : "text-zinc-500 dark:text-zinc-400"
+                      }`}
+                    >
+                      {Math.round((a.amount / budget) * 100)}% del presupuesto de {formatMoney(budget)}
+                    </p>
                   </div>
                 )}
               </li>
