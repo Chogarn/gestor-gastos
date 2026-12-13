@@ -87,7 +87,9 @@ export type InstallmentPlanInput = {
 export type Expense = Transaction;
 export type Income = Transaction;
 
-/** Plantilla de gasto o ingreso que se repite todos los meses (ver `/recurring`). */
+export type Frequency = "weekly" | "monthly" | "yearly";
+
+/** Plantilla de gasto o ingreso que se repite (ver `/recurring` y `backend/app/schedule.py`). */
 export type RecurringTransaction = {
   id: number;
   kind: Kind;
@@ -95,18 +97,45 @@ export type RecurringTransaction = {
   description: string;
   category_id: number;
   category: string;
-  /** 1 a 31; en meses más cortos se ajusta al último día */
-  day_of_month: number;
+  frequency: Frequency;
+  /** 1 a 31, mensuales y anuales (null en semanales); en meses más cortos, el último día */
+  day_of_month: number | null;
+  /** 0 (lunes) a 6 (domingo), solo semanales */
+  day_of_week: number | null;
+  /** 1 a 12, solo anuales */
+  month_of_year: number | null;
+  /** YYYY-MM-DD, desde cuándo genera (inclusive) */
+  start_date: string;
+  /** Fin opcional: una fecha (inclusive) o una cantidad de repeticiones, nunca las dos */
+  end_date: string | null;
+  max_occurrences: number | null;
   active: boolean;
   /** Cuenta donde se cargan los movimientos que genera */
   account_id: number;
   account: string;
+  /** Próxima fecha desde hoy (aunque esté pausada); null si ya terminó */
+  next_date: string | null;
+  finished: boolean;
 };
 
 export type RecurringInput = Omit<
   RecurringTransaction,
-  "id" | "category" | "account" | "account_id"
-> & { account_id?: number };
+  "id" | "category" | "account" | "account_id" | "next_date" | "finished" | "start_date"
+> & { account_id?: number; start_date?: string };
+
+/** Un vencimiento de los próximos días: repetición de una recurrente o cuota de un plan. */
+export type UpcomingItem = {
+  source: "recurring" | "installment";
+  source_id: number;
+  kind: Kind;
+  description: string;
+  amount: string;
+  date: string;
+  category: string;
+  account: string;
+  /** "3/12" en las cuotas */
+  installment: string | null;
+};
 
 export type AccountKind = "cash" | "bank" | "card" | "wallet" | "other";
 
@@ -304,6 +333,8 @@ export const api = {
         body: JSON.stringify(data),
       }),
     remove: (id: number) => request<void>(`/recurring/${id}`, { method: "DELETE" }),
+    /** Repeticiones de las activas y cuotas, de hoy a `days` días */
+    upcoming: (days = 30) => request<UpcomingItem[]>(`/recurring/upcoming?days=${days}`),
   },
 
   installments: {

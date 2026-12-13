@@ -1,11 +1,27 @@
+from datetime import date, timedelta
+
 from flask import Blueprint, jsonify, request
 
 from .. import db
 from ..accounts import resolve_account
 from ..auth import current_user_id, get_owned_or_404, require_login
-from ..models import EXPENSE, KINDS, Category, Expense, Income, RecurringTransaction
+from ..installments import installment_amounts, installment_date
+from ..models import (
+    EXPENSE,
+    KINDS,
+    Category,
+    Expense,
+    Income,
+    InstallmentPlan,
+    RecurringTransaction,
+)
 from ..recurring import generate_for_template
+from ..schedule import default_start, occurrences_between
 from ..schemas import ValidationError, validate_recurring
+
+# Horizonte de "Próximos vencimientos": por defecto 30 días, como mucho un año
+UPCOMING_DEFAULT_DAYS = 30
+UPCOMING_MAX_DAYS = 366
 
 bp = Blueprint("recurring", __name__)
 bp.before_request(require_login)
@@ -22,6 +38,13 @@ def _check_category(category_id, kind):
         raise ValidationError({"category_id": "La categoría no existe"})
 
 
+def _check_end(fields):
+    """`validate_recurring` ya compara fin e inicio cuando vienen los dos; esto cubre el
+    inicio por defecto o el que ya tenía la plantilla."""
+    if fields["end_date"] and fields["end_date"] < fields["start_date"]:
+        raise ValidationError({"end_date": "No puede ser anterior a la fecha de inicio"})
+
+
 @bp.get("/recurring")
 def list_recurring():
     query = RecurringTransaction.query.filter_by(user_id=current_user_id())
@@ -30,8 +53,72 @@ def list_recurring():
         if kind not in KINDS:
             raise ValidationError({"kind": "Debe ser 'expense' o 'income'"})
         query = query.filter_by(kind=kind)
-    query = query.order_by(RecurringTransaction.day_of_month, RecurringTransaction.description)
-    return jsonify([r.to_dict() for r in query.all()])
+    today = date.today()
+    items = [r.to_dict(today) for r in query.all()]
+    # Por próxima fecha (las terminadas al final), y a igual fecha por descripción
+    items.sort(key=lambda r: (r["next_date"] is None, r["next_date"] or "", r["description"]))
+    return jsonify(items)
+
+
+@bp.get("/recurring/upcoming")
+def upcoming():
+    """Próximos vencimientos de hoy a `days` días (inclusive): repeticiones de las
+    plantillas activas y cuotas de los planes en cuotas. Se calculan del calendario, no de
+    los movimientos generados: aparecen también las del período actual que ya existen como
+    movimiento con fecha adelantada (y las que todavía no se generaron)."""
+    raw_days = request.args.get("days", UPCOMING_DEFAULT_DAYS)
+    try:
+        days = int(raw_days)
+    except (TypeError, ValueError):
+        days = 0
+    if not 1 <= days <= UPCOMING_MAX_DAYS:
+        raise ValidationError({"days": f"Debe ser un número entre 1 y {UPCOMING_MAX_DAYS}"})
+
+    user_id = current_user_id()
+    first = date.today()
+    last = first + timedelta(days=days)
+    items = []
+
+    templates = RecurringTransaction.query.filter_by(user_id=user_id, active=True)
+    for template in templates:
+        for day in occurrences_between(template, first, last):
+            items.append(
+                {
+                    "source": "recurring",
+                    "source_id": template.id,
+                    "kind": template.kind,
+                    "description": template.description,
+                    "amount": str(template.amount),
+                    "date": day.isoformat(),
+                    "category": template.category.name,
+                    "account": template.account.name,
+                    "installment": None,
+                }
+            )
+
+    for plan in InstallmentPlan.query.filter_by(user_id=user_id):
+        amounts = installment_amounts(plan.total_amount, plan.installments)
+        for number in range(1, plan.installments + 1):
+            day = installment_date(plan.first_date, number)
+            if day > last:
+                break
+            if day >= first:
+                items.append(
+                    {
+                        "source": "installment",
+                        "source_id": plan.id,
+                        "kind": EXPENSE,
+                        "description": plan.description,
+                        "amount": str(amounts[number - 1]),
+                        "date": day.isoformat(),
+                        "category": plan.category.name,
+                        "account": plan.account.name,
+                        "installment": f"{number}/{plan.installments}",
+                    }
+                )
+
+    items.sort(key=lambda item: (item["date"], item["description"]))
+    return jsonify(items)
 
 
 @bp.post("/recurring")
@@ -39,6 +126,9 @@ def create_recurring():
     fields = validate_recurring(request.get_json(silent=True))
     _check_category(fields["category_id"], fields["kind"])
     fields["account_id"] = resolve_account(fields["account_id"])
+    if fields["start_date"] is None:
+        fields["start_date"] = default_start(fields["frequency"], date.today())
+    _check_end(fields)
     template = RecurringTransaction(user_id=current_user_id(), **fields)
     db.session.add(template)
     db.session.flush()  # necesita el id antes de generar sus movimientos
@@ -53,6 +143,9 @@ def update_recurring(recurring_id):
     fields = validate_recurring(request.get_json(silent=True))
     _check_category(fields["category_id"], fields["kind"])
     fields["account_id"] = resolve_account(fields["account_id"])
+    if fields["start_date"] is None:  # sin inicio en el cuerpo: se queda con el que tenía
+        fields["start_date"] = template.start_date
+    _check_end(fields)
     for key, value in fields.items():
         setattr(template, key, value)
     generate_for_template(template)

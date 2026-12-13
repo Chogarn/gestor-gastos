@@ -1,6 +1,8 @@
+from datetime import date
 from decimal import Decimal
 
 from . import db
+from .schedule import MONTHLY, next_occurrence
 
 EXPENSE = "expense"
 INCOME = "income"
@@ -295,8 +297,23 @@ class RecurringTransaction(db.Model):
     category_id = db.Column(
         db.Integer, db.ForeignKey("categories.id"), nullable=False, index=True
     )
-    # 1-31: si el mes no tiene ese día, se genera en el último día del mes.
-    day_of_month = db.Column(db.Integer, nullable=False)
+    # "weekly" / "monthly" / "yearly" (ver app/schedule.py, que calcula las fechas)
+    frequency = db.Column(
+        db.String(10), nullable=False, default=MONTHLY, server_default=MONTHLY
+    )
+    # 1-31, para mensuales y anuales (NULL en semanales): si el mes no tiene ese día, se
+    # genera en el último día del mes.
+    day_of_month = db.Column(db.Integer, nullable=True)
+    # 0 (lunes) a 6 (domingo), solo semanales
+    day_of_week = db.Column(db.Integer, nullable=True)
+    # 1-12, solo anuales
+    month_of_year = db.Column(db.Integer, nullable=True)
+    # Desde cuándo genera (inclusive). Las plantillas anteriores a este campo quedaron con el
+    # día 1 del mes en que se crearon, que es desde donde generaban.
+    start_date = db.Column(db.Date, nullable=False)
+    # Fin opcional: una fecha (inclusive) o una cantidad de repeticiones, nunca las dos.
+    end_date = db.Column(db.Date, nullable=True)
+    max_occurrences = db.Column(db.Integer, nullable=True)
     active = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
     # Cuenta en la que se cargan los movimientos que genera
     account_id = db.Column(db.Integer, db.ForeignKey("accounts.id"), nullable=False, index=True)
@@ -307,7 +324,8 @@ class RecurringTransaction(db.Model):
     category = db.relationship("Category", back_populates="recurring_transactions")
     account = db.relationship("Account")
 
-    def to_dict(self):
+    def to_dict(self, today=None):
+        next_date = next_occurrence(self, today or date.today())
         return {
             "id": self.id,
             "kind": self.kind,
@@ -315,8 +333,17 @@ class RecurringTransaction(db.Model):
             "description": self.description,
             "category_id": self.category_id,
             "category": self.category.name,
+            "frequency": self.frequency,
             "day_of_month": self.day_of_month,
+            "day_of_week": self.day_of_week,
+            "month_of_year": self.month_of_year,
+            "start_date": self.start_date.isoformat(),
+            "end_date": self.end_date.isoformat() if self.end_date else None,
+            "max_occurrences": self.max_occurrences,
             "active": self.active,
             "account_id": self.account_id,
             "account": self.account.name,
+            # Próxima fecha desde hoy (aunque esté pausada); None = ya no le quedan
+            "next_date": next_date.isoformat() if next_date else None,
+            "finished": next_date is None,
         }

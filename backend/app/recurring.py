@@ -2,27 +2,30 @@
 
 No hay ninguna tarea programada: se pone al día "al entrar a la app" (ver `require_login`
 en `app/auth.py`, que llama a `generate_due_recurring` como mucho una vez por día por sesión)
-y también justo al crear o editar una plantilla, para que el mes actual aparezca al toque.
+y también justo al crear o editar una plantilla, para que la repetición actual aparezca al
+toque. Qué fechas le tocan a cada plantilla (semanal, mensual o anual, con su inicio y su
+fin) lo decide `app/schedule.py`.
 """
-import calendar
 from datetime import date
 
 from . import db
 from .models import EXPENSE, Expense, Income, RecurringTransaction
-
-
-def _next_month(d):
-    """Primer día del mes siguiente a `d` (mismo cálculo que `parse_month` en schemas.py)."""
-    return date(d.year + (d.month == 12), d.month % 12 + 1, 1)
+from .schedule import occurrences, period_start
 
 
 def generate_for_template(template, today=None):
-    """Genera (sin hacer commit) los movimientos que falten para esta plantilla, hasta el mes
-    actual inclusive. No hace nada si está pausada. La llaman `generate_due_recurring` (todas
-    las plantillas del usuario) y las rutas de alta/edición (para esa plantilla, al toque).
+    """Genera (sin hacer commit) los movimientos que falten para esta plantilla, hasta el
+    período actual inclusive (esta semana para las semanales, este mes para las mensuales y
+    anuales: la repetición aparece aunque su día todavía no haya llegado). No hace nada si
+    está pausada. La llaman `generate_due_recurring` (todas las plantillas del usuario) y las
+    rutas de alta/edición (para esa plantilla, al toque).
 
-    Si estuvo pausada, al reactivarla recupera de una vez los meses de atraso — igual que si
-    la app hubiese estado apagada ese tiempo: no hay forma de saber "cuándo" habría tocado
+    Solo genera fechas de períodos **posteriores** al del último movimiento ya generado: así
+    editar el día (o la frecuencia) no duplica el período actual, y borrar un movimiento
+    generado no hace que vuelva a aparecer.
+
+    Si estuvo pausada, al reactivarla recupera de una vez los períodos de atraso — igual que
+    si la app hubiese estado apagada ese tiempo: no hay forma de saber "cuándo" habría tocado
     generar cada uno, así que se tratan igual que cualquier otro atraso.
 
     `today` es solo para tests: por defecto usa la fecha real.
@@ -36,27 +39,30 @@ def generate_for_template(template, today=None):
         .filter_by(recurring_id=template.id)
         .scalar()
     )
-    cursor = _next_month(last) if last else template.created_at.date().replace(day=1)
-    current_month = (today or date.today()).replace(day=1)
+    frequency = template.frequency
+    current_period = period_start(frequency, today or date.today())
+    last_period = period_start(frequency, last) if last else None
 
-    while cursor <= current_month:
-        last_day = calendar.monthrange(cursor.year, cursor.month)[1]
+    for day in occurrences(template):
+        if period_start(frequency, day) > current_period:
+            break
+        if last_period is not None and period_start(frequency, day) <= last_period:
+            continue
         db.session.add(
             model(
                 user_id=template.user_id,
                 amount=template.amount,
                 description=template.description,
-                date=cursor.replace(day=min(template.day_of_month, last_day)),
+                date=day,
                 category_id=template.category_id,
                 account_id=template.account_id,
                 recurring_id=template.id,
             )
         )
-        cursor = _next_month(cursor)
 
 
 def generate_due_recurring(user_id, today=None):
-    """Pone al día todas las plantillas activas del usuario (varios meses atrasados incluidos)."""
+    """Pone al día todas las plantillas activas del usuario (varios períodos atrasados incluidos)."""
     templates = RecurringTransaction.query.filter_by(user_id=user_id, active=True).all()
     for template in templates:
         generate_for_template(template, today=today)

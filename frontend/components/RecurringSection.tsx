@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Category, RecurringTransaction, api, isUnauthorized } from "@/lib/api";
+import { parseLocalDate } from "@/lib/dates";
+import { describeEnd, describeSchedule, toRecurringInput } from "@/lib/recurrence";
 import { useFormatMoney } from "@/lib/user-context";
 import { View, VIEWS } from "@/lib/views";
 import RecurringModal from "./RecurringModal";
@@ -50,14 +52,9 @@ export default function RecurringSection({ view, onUnauthorized }: Props) {
 
   async function toggleActive(item: RecurringTransaction) {
     try {
-      await api.recurring.update(item.id, {
-        amount: item.amount,
-        description: item.description,
-        category_id: item.category_id,
-        day_of_month: item.day_of_month,
-        kind: item.kind,
-        active: !item.active,
-      });
+      // Todos los datos (frecuencia, fin, cuenta...): si falta alguno, el backend usaría su
+      // valor por defecto y pausar cambiaría la plantilla.
+      await api.recurring.update(item.id, { ...toRecurringInput(item), active: !item.active });
     } catch (err) {
       if (isUnauthorized(err)) return onUnauthorized();
       setError("No se pudo actualizar");
@@ -106,7 +103,8 @@ export default function RecurringSection({ view, onUnauthorized }: Props) {
               <tr>
                 <th className="py-2 pr-4 font-medium">Descripción</th>
                 <th className="py-2 pr-4 font-medium">Categoría</th>
-                <th className="py-2 pr-4 font-medium">Día</th>
+                <th className="py-2 pr-4 font-medium">Cuándo</th>
+                <th className="py-2 pr-4 font-medium">Próxima</th>
                 <th className="py-2 pr-4 text-right font-medium">Monto</th>
                 <th className="py-2 pr-4 font-medium">Estado</th>
                 <th className="py-2" />
@@ -117,26 +115,41 @@ export default function RecurringSection({ view, onUnauthorized }: Props) {
                 <tr key={item.id} className="border-b border-zinc-100 dark:border-zinc-900">
                   <td className="py-2 pr-4">{item.description}</td>
                   <td className="py-2 pr-4">{item.category}</td>
-                  <td className="py-2 pr-4 tabular-nums">{item.day_of_month}</td>
+                  {/* min-w: en el celular la tabla se desplaza de costado en vez de apretar
+                      esta columna, que es la de texto más largo */}
+                  <td className="min-w-40 py-2 pr-4">
+                    {describeSchedule(item)}
+                    {describeEnd(item) && (
+                      <span className="block text-xs text-zinc-500">{describeEnd(item)}</span>
+                    )}
+                  </td>
+                  <td className="py-2 pr-4 whitespace-nowrap tabular-nums">
+                    {item.next_date ? parseLocalDate(item.next_date).toLocaleDateString("es") : "—"}
+                  </td>
                   <td
                     className={`py-2 pr-4 text-right font-medium tabular-nums ${config.amountClass}`}
                   >
                     {formatMoney(item.amount)}
                   </td>
                   <td className="py-2 pr-4">
-                    {item.active ? (
-                      "Activo"
+                    {item.finished ? (
+                      <span className="text-zinc-500">Terminada</span>
+                    ) : item.active ? (
+                      "Activa"
                     ) : (
-                      <span className="text-zinc-500">Pausado</span>
+                      <span className="text-zinc-500">Pausada</span>
                     )}
                   </td>
                   <td className="py-2 text-right whitespace-nowrap">
-                    <button
-                      onClick={() => toggleActive(item)}
-                      className="mr-3 text-zinc-600 hover:underline dark:text-zinc-400"
-                    >
-                      {item.active ? "Pausar" : "Reanudar"}
-                    </button>
+                    {/* Una terminada no tiene nada que pausar: se extiende editando su fin */}
+                    {!item.finished && (
+                      <button
+                        onClick={() => toggleActive(item)}
+                        className="mr-3 text-zinc-600 hover:underline dark:text-zinc-400"
+                      >
+                        {item.active ? "Pausar" : "Reanudar"}
+                      </button>
+                    )}
                     <button
                       onClick={() => setEditing(item)}
                       className="mr-3 text-emerald-700 hover:underline dark:text-emerald-400"

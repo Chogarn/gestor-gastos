@@ -1,8 +1,10 @@
+import calendar
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from .models import ACCOUNT_KINDS
+from .schedule import FREQUENCIES, MONTHLY, WEEKLY, YEARLY
 
 
 class ValidationError(Exception):
@@ -155,8 +157,47 @@ def validate_profile(data):
     return result
 
 
+MAX_OCCURRENCES = 1000
+
+MONTH_NAMES = (
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+)
+
+
+def _int_in_range(data, field, low, high, errors, message):
+    value = data.get(field)
+    if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
+        errors[field] = message
+        return None
+    return value
+
+
+def _optional_date(data, field, errors):
+    value = data.get(field)
+    if value in (None, ""):
+        return None
+    try:
+        return date.fromisoformat(value)
+    except (TypeError, ValueError):
+        errors[field] = "Formato esperado: YYYY-MM-DD"
+        return None
+
+
 def validate_recurring(data):
-    """Valida una plantilla de gasto/ingreso recurrente."""
+    """Valida una plantilla de gasto/ingreso recurrente.
+
+    Según `frequency` (por defecto "monthly", así los clientes viejos siguen andando):
+    - weekly: `day_of_week` 0 (lunes) a 6 (domingo)
+    - monthly: `day_of_month` 1 a 31
+    - yearly: `month_of_year` 1 a 12 y `day_of_month` (que exista en ese mes; el 29 de
+      febrero vale y cae el 28 en los años no bisiestos)
+    Los campos de las otras frecuencias se ignoran y se guardan en NULL.
+
+    `start_date` es opcional: si falta devuelve None y la ruta decide (al crear, el inicio
+    del período actual; al editar, el que ya tenía). El fin es `end_date` o
+    `max_occurrences`, nunca los dos; ninguno = sin fin.
+    """
     data = data or {}
     errors = {}
     amount = _validate_amount(data, errors)
@@ -166,13 +207,29 @@ def validate_recurring(data):
     if not isinstance(category_id, int) or isinstance(category_id, bool):
         errors["category_id"] = "Debe ser un id de categoría"
 
-    day_of_month = data.get("day_of_month")
-    if (
-        not isinstance(day_of_month, int)
-        or isinstance(day_of_month, bool)
-        or not 1 <= day_of_month <= 31
-    ):
-        errors["day_of_month"] = "Debe ser un número entre 1 y 31"
+    frequency = data.get("frequency") or MONTHLY
+    day_of_month = day_of_week = month_of_year = None
+    if frequency not in FREQUENCIES:
+        errors["frequency"] = "Debe ser 'weekly', 'monthly' o 'yearly'"
+    elif frequency == WEEKLY:
+        day_of_week = _int_in_range(
+            data, "day_of_week", 0, 6, errors, "Debe ser un número entre 0 (lunes) y 6 (domingo)"
+        )
+    else:
+        day_of_month = _int_in_range(
+            data, "day_of_month", 1, 31, errors, "Debe ser un número entre 1 y 31"
+        )
+        if frequency == YEARLY:
+            month_of_year = _int_in_range(
+                data, "month_of_year", 1, 12, errors, "Debe ser un número entre 1 y 12"
+            )
+            # 2000 es bisiesto: el 29 de febrero se acepta
+            if day_of_month and month_of_year:
+                days = calendar.monthrange(2000, month_of_year)[1]
+                if day_of_month > days:
+                    errors["day_of_month"] = (
+                        f"{MONTH_NAMES[month_of_year - 1].capitalize()} tiene {days} días"
+                    )
 
     kind = data.get("kind")
     if kind not in ("expense", "income"):
@@ -184,13 +241,32 @@ def validate_recurring(data):
 
     account_id = _validate_account_id(data, errors)
 
+    start_date = _optional_date(data, "start_date", errors)
+    end_date = _optional_date(data, "end_date", errors)
+    max_occurrences = data.get("max_occurrences")
+    if max_occurrences is not None:
+        _int_in_range(
+            data, "max_occurrences", 1, MAX_OCCURRENCES, errors,
+            f"Debe ser un número entre 1 y {MAX_OCCURRENCES}",
+        )
+    if end_date and max_occurrences is not None:
+        errors["end_date"] = "Elegí una fecha de fin o una cantidad de repeticiones, no las dos"
+    if start_date and end_date and end_date < start_date:
+        errors["end_date"] = "No puede ser anterior a la fecha de inicio"
+
     if errors:
         raise ValidationError(errors)
     return {
         "amount": amount,
         "description": description,
         "category_id": category_id,
+        "frequency": frequency,
         "day_of_month": day_of_month,
+        "day_of_week": day_of_week,
+        "month_of_year": month_of_year,
+        "start_date": start_date,
+        "end_date": end_date,
+        "max_occurrences": max_occurrences,
         "kind": kind,
         "active": active,
         "account_id": account_id,

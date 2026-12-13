@@ -3,7 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import { Category, Granularity, PeriodTotals, Summary, api, isUnauthorized } from "@/lib/api";
+import {
+  Category,
+  Granularity,
+  PeriodTotals,
+  Summary,
+  UpcomingItem,
+  api,
+  isUnauthorized,
+} from "@/lib/api";
 import { PreviousTotals, previousTotals } from "@/lib/comparison";
 import {
   Projection,
@@ -22,6 +30,7 @@ import EvolutionChart, { DEFAULT_PERIODS } from "./EvolutionChart";
 import QuickAddFab from "./QuickAddFab";
 import TransactionModal from "./TransactionModal";
 import RecentMovements, { RecentMovement } from "./RecentMovements";
+import UpcomingPayments from "./UpcomingPayments";
 
 type DashboardTab = "balance" | "evolucion" | "movimientos";
 const DASHBOARD_TABS = [
@@ -32,6 +41,8 @@ const DASHBOARD_TABS = [
 
 /** Cuántos movimientos se muestran en "últimos movimientos" (de gastos e ingresos juntos) */
 const RECENT_COUNT = 6;
+/** Días hacia adelante de "Próximos vencimientos" */
+const UPCOMING_DAYS = 30;
 
 /** Los `n` más recientes de ambas listas, ya ordenadas por fecha, mezclados por fecha */
 function mergeRecent(
@@ -68,6 +79,8 @@ export default function Dashboard() {
   });
   // Solo para el mes en curso (null en otros meses o sin historia suficiente)
   const [projection, setProjection] = useState<Projection | null>(null);
+  // Próximos vencimientos: también solo en el mes en curso
+  const [upcoming, setUpcoming] = useState<UpcomingItem[]>([]);
   const [recentMovements, setRecentMovements] = useState<RecentMovement[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [quickAdd, setQuickAdd] = useState<View | null>(null);
@@ -100,9 +113,11 @@ export default function Dashboard() {
         ? api.expenses.list({ dateFrom: projectionWindowStart(today), dateTo: today })
         : null,
       isCurrentMonth ? api.expenses.list({ dateTo: beforeProjectionWindow(today), limit: 1 }) : null,
+      isCurrentMonth ? api.recurring.upcoming(UPCOMING_DAYS) : null,
     ])
-      .then(([sum, hist, expenses, incomes, cats, prevExpenses, prevIncomes, recent, older]) => {
+      .then(([sum, hist, expenses, incomes, cats, prevExpenses, prevIncomes, recent, older, next]) => {
         if (cancelled) return;
+        setUpcoming(next ?? []);
         setSummary(sum);
         setProjection(
           recent && older
@@ -338,6 +353,8 @@ export default function Dashboard() {
               </Link>
             </div>
           )}
+
+          <UpcomingPayments items={upcoming} days={UPCOMING_DAYS} />
         </section>
       </TabPanel>
 
