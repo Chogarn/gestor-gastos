@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   Account,
   ApiError,
@@ -24,6 +24,7 @@ import EvolutionChart, { DEFAULT_PERIODS } from "./EvolutionChart";
 import { ChartIcon, ListIcon, TagIcon, TargetIcon, TrendIcon } from "./icons";
 import MonthPicker from "./MonthPicker";
 import InstallmentSection from "./InstallmentSection";
+import QuickAddFab from "./QuickAddFab";
 import RecurringSection from "./RecurringSection";
 import { TabList, TabPanel } from "./Tabs";
 import TransactionList from "./TransactionList";
@@ -72,6 +73,8 @@ export default function TransactionsSection({ view }: { view: View }) {
   const [previous, setPrevious] = useState<PreviousTotals | null>(null);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+  // Botón que abrió el alta (el de Movimientos o el flotante): recupera el foco al cerrar
+  const addOpenerRef = useRef<HTMLElement | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<SectionTab>("grafico");
   const tabsId = useId();
@@ -148,7 +151,13 @@ export default function TransactionsSection({ view }: { view: View }) {
     };
   }, [router, resource, config.kind, month, pendingGranularity, version]);
 
+  function openAdd() {
+    addOpenerRef.current = document.activeElement as HTMLElement | null;
+    setAddOpen(true);
+  }
+
   function closeTransactionModal() {
+    if (addOpen) addOpenerRef.current?.focus();
     setAddOpen(false);
     setEditing(null);
   }
@@ -200,8 +209,9 @@ export default function TransactionsSection({ view }: { view: View }) {
   const byCategory = view === "expenses" ? summary?.by_category : summary?.income_by_category;
 
   return (
-    // pb-28: deja lugar para que la barra de pestañas fija abajo no tape el contenido
-    <main className="mx-auto w-full max-w-6xl space-y-6 px-6 pt-6 pb-28">
+    // pb-28: deja lugar para que la barra de pestañas fija abajo no tape el contenido;
+    // pb-44 en el celular, donde además está el botón flotante "+" encima de la barra
+    <main className="mx-auto w-full max-w-6xl space-y-6 px-6 pt-6 pb-44 sm:pb-28">
       <header className="flex flex-wrap items-center justify-end gap-4">
         <MonthPicker value={month} onChange={setMonth} />
       </header>
@@ -282,8 +292,9 @@ export default function TransactionsSection({ view }: { view: View }) {
       </TabPanel>
 
       <TabPanel id={tabsId} value="movimientos" activeValue={tab}>
-        <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
-          <button onClick={() => setAddOpen(true)} className={primaryButton}>
+        {/* En el celular lo reemplaza el botón flotante, que está en todas las pestañas */}
+        <div className="mb-4 hidden flex-wrap items-center justify-center gap-2 sm:flex">
+          <button onClick={openAdd} className={primaryButton}>
             + {config.newTitle}
           </button>
         </div>
@@ -317,6 +328,10 @@ export default function TransactionsSection({ view }: { view: View }) {
           />
         </section>
       </TabPanel>
+
+      <QuickAddFab
+        actions={[{ label: config.newTitle, onSelect: openAdd, tone: config.kind }]}
+      />
 
       {(addOpen || editing) && (
         <TransactionModal

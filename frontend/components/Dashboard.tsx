@@ -19,6 +19,7 @@ import MonthDelta from "./MonthDelta";
 import MonthPicker from "./MonthPicker";
 import { TabList, TabPanel } from "./Tabs";
 import EvolutionChart, { DEFAULT_PERIODS } from "./EvolutionChart";
+import QuickAddFab from "./QuickAddFab";
 import TransactionModal from "./TransactionModal";
 import RecentMovements, { RecentMovement } from "./RecentMovements";
 
@@ -74,9 +75,9 @@ export default function Dashboard() {
   const [tab, setTab] = useState<DashboardTab>("balance");
   const tabsId = useId();
 
-  // Botones que abren el alta rápida: para devolverles el foco al cerrar el modal
-  const addIncomeRef = useRef<HTMLButtonElement>(null);
-  const addExpenseRef = useRef<HTMLButtonElement>(null);
+  // Botón que abrió el alta rápida (− / + del Balance o el flotante): para devolverle el
+  // foco al cerrar el modal
+  const quickAddOpenerRef = useRef<HTMLElement | null>(null);
 
   // Se incrementa tras crear un movimiento, para volver a pedir los datos al backend
   const [version, setVersion] = useState(0);
@@ -139,9 +140,14 @@ export default function Dashboard() {
     };
   }, [router, month, pendingGranularity, version]);
 
+  function openQuickAdd(view: View) {
+    quickAddOpenerRef.current = document.activeElement as HTMLElement | null;
+    setQuickAdd(view);
+  }
+
   function closeQuickAdd() {
     setQuickAdd(null);
-    (quickAdd === "incomes" ? addIncomeRef : addExpenseRef).current?.focus();
+    quickAddOpenerRef.current?.focus();
   }
 
   const balance = Number(summary?.balance ?? 0);
@@ -149,8 +155,9 @@ export default function Dashboard() {
   const topExpenses = (summary?.by_category ?? []).slice(0, TOP_CATEGORIES);
 
   return (
-    // pb-28: deja lugar para que la barra de pestañas fija abajo no tape el contenido
-    <main className="mx-auto w-full max-w-6xl space-y-6 px-6 pt-6 pb-28">
+    // pb-28: deja lugar para que la barra de pestañas fija abajo no tape el contenido;
+    // pb-44 en el celular, donde además está el botón flotante "+" encima de la barra
+    <main className="mx-auto w-full max-w-6xl space-y-6 px-6 pt-6 pb-44 sm:pb-28">
       {error && (
         <p
           role="alert"
@@ -209,8 +216,7 @@ export default function Dashboard() {
                 </dd>
               </div>
               <button
-                ref={addExpenseRef}
-                onClick={() => setQuickAdd("expenses")}
+                onClick={() => openQuickAdd("expenses")}
                 aria-label="Añadir gasto"
                 title="Añadir gasto"
                 className="mx-auto mt-2 flex size-6 items-center justify-center rounded-full border border-rose-300 text-rose-600 hover:bg-rose-100 dark:border-rose-800 dark:hover:bg-rose-950/40"
@@ -242,8 +248,7 @@ export default function Dashboard() {
                 </dd>
               </div>
               <button
-                ref={addIncomeRef}
-                onClick={() => setQuickAdd("incomes")}
+                onClick={() => openQuickAdd("incomes")}
                 aria-label="Añadir ingreso"
                 title="Añadir ingreso"
                 className="mx-auto mt-2 flex size-6 items-center justify-center rounded-full border border-emerald-300 text-emerald-600 hover:bg-emerald-100 dark:border-emerald-800 dark:hover:bg-emerald-950/40"
@@ -350,6 +355,14 @@ export default function Dashboard() {
       <TabPanel id={tabsId} value="movimientos" activeValue={tab}>
         <RecentMovements items={recentMovements} />
       </TabPanel>
+
+      <QuickAddFab
+        label="Añadir movimiento"
+        actions={[
+          { label: "Nuevo gasto", onSelect: () => openQuickAdd("expenses"), tone: "expense" },
+          { label: "Nuevo ingreso", onSelect: () => openQuickAdd("incomes"), tone: "income" },
+        ]}
+      />
 
       {quickAdd && (
         <TransactionModal
