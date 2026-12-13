@@ -47,7 +47,7 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
 | Backend | Python 3.12, Flask 3, SQLAlchemy, Alembic (Flask-Migrate), Flask-Limiter, Gunicorn |
 | Base de datos | PostgreSQL 16 (SQLite en los tests) |
 | Infraestructura | Docker Compose, Caddy (HTTPS automático con Let's Encrypt) para producción |
-| Calidad | Pytest (304 tests), ESLint, `tsc`, GitHub Actions, Dependabot, `pip-audit` / `npm audit` |
+| Calidad | Pytest (317 tests), ESLint, `tsc`, GitHub Actions, Dependabot, `pip-audit` / `npm audit` |
 
 ## Decisiones técnicas destacadas
 
@@ -71,7 +71,7 @@ docker compose up --build
 
 Abre http://localhost:3000 y pulsa **Crear cuenta**.
 
-**Datos de ejemplo:** con el stack en marcha, `python scripts/datos_demo.py` crea una cuenta de demostración con seis meses de movimientos, presupuestos y recurrentes (es lo que se ve en las capturas). Imprime al final el email y la contraseña para entrar.
+**Datos de ejemplo:** con el stack en marcha, `python scripts/datos_demo.py` crea una cuenta de demostración con seis meses de movimientos, presupuestos, recurrentes, varias cuentas con una transferencia, una compra en cuotas y metas de ahorro (es lo que se ve en las capturas). Imprime al final el email y la contraseña para entrar.
 
 ### Tests y verificaciones
 
@@ -151,7 +151,7 @@ Variables del archivo `.env` (ver `.env.example`):
 
 - No hay verificación de email ni recuperación de contraseña (requieren enviar correos).
 - El límite de intentos de acceso es por cuenta, no por IP: el proxy de Next.js no reenvía la IP real del visitante.
-- Ideas pendientes: importar extractos bancarios en CSV, alertas de presupuesto, recuperación de contraseña por email.
+- Ideas pendientes: alertas de presupuesto, importar extractos bancarios en CSV, multimoneda con tipo de cambio, gastos compartidos, app instalable (PWA) y recuperación de contraseña por email.
 
 ## Licencia
 

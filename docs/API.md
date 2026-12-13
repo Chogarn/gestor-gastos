@@ -2,7 +2,7 @@
 
 [← Volver al README](../README.md)
 
-El navegador llama a `/api/...` en el mismo origen del frontend y Next.js lo reenvía al backend Flask por la red interna de Docker. Todas las respuestas son JSON; los errores de validación llegan como `{"errors": {"campo": "mensaje"}}`.
+El navegador llama a `/api/...` en el mismo origen del frontend y Next.js lo reenvía al backend Flask por la red interna de Docker. Los movimientos, plantillas recurrentes y compras en cuotas traen `category` y `category_icon` (el emoji de su categoría, o `null`). Todas las respuestas son JSON (salvo las exportaciones a CSV); los errores de validación llegan como `{"errors": {"campo": "mensaje"}}`.
 
 Todas las rutas, salvo `/api/health`, `/api/auth/register` y `/api/auth/login`, requieren sesión (si no, responden 401). Un recurso de otro usuario responde 404.
 
@@ -26,13 +26,14 @@ Todas las rutas, salvo `/api/health`, `/api/auth/register` y `/api/auth/login`, 
 | POST | `/api/incomes` | Crea un ingreso `{amount, description, date, category_id, account_id}` (`account_id` opcional, igual que en gastos) |
 | PUT | `/api/incomes/<id>` | Edita un ingreso |
 | DELETE | `/api/incomes/<id>` | Borra un ingreso |
-| GET | `/api/categories?kind=expense\|income` | Lista de categorías (filtro opcional por tipo) |
-| POST | `/api/categories` | Crea una categoría `{name, kind}` (`kind` por defecto: `expense`) |
-| PUT | `/api/categories/<id>` | Edita `{name}` y/o `{budget}`: solo cambia lo que venga. `budget` pone o quita (`null`) el presupuesto mensual, solo en categorías de gasto; un `name` repetido del mismo tipo da 409 |
+| GET | `/api/categories?kind=expense\|income` | Lista de categorías (filtro opcional por tipo), cada una con su `icon` y su `budget` |
+| POST | `/api/categories` | Crea una categoría `{name, kind, icon}` (`kind` por defecto: `expense`; `icon` opcional: un emoji, máx. 16 caracteres, sin letras ASCII ni espacios) |
+| PUT | `/api/categories/<id>` | Edita `{name}`, `{budget}` y/o `{icon}`: solo cambia lo que venga, y si algo es inválido no se aplica nada. `budget` pone o quita (`null`) el presupuesto mensual, solo en categorías de gasto; `icon` `null` o vacío lo quita; un `name` repetido del mismo tipo da 409 |
 | DELETE | `/api/categories/<id>` | Borra una categoría (si no tiene movimientos, plantillas recurrentes ni compras en cuotas) |
-| GET | `/api/recurring?kind=expense\|income` | Lista de plantillas recurrentes (activas y pausadas) |
-| POST | `/api/recurring` | Crea una plantilla `{amount, description, category_id, day_of_month, kind, active, account_id}` (`active` por defecto: `true`; `account_id` opcional, es la cuenta donde se cargan los movimientos que genera); genera de una el mes actual |
-| PUT | `/api/recurring/<id>` | Edita una plantilla (mismos campos); si queda activa, pone al día lo que falte |
+| GET | `/api/recurring?kind=expense\|income` | Lista de plantillas recurrentes (activas y pausadas), ordenadas por `next_date` (próxima fecha; `null` y `finished: true` si ya terminó) |
+| GET | `/api/recurring/upcoming?days=30` | Próximos vencimientos de hoy a `days` días (1 a 366): repeticiones de las plantillas activas y cuotas, con `source` (`recurring` o `installment`), fecha, monto, categoría, cuenta y `installment` (`"k/N"` o `null`) |
+| POST | `/api/recurring` | Crea una plantilla `{amount, description, category_id, kind, frequency, active, account_id, start_date, end_date, max_occurrences}`. `frequency` (por defecto `monthly`): `weekly` con `day_of_week` (0 = lunes), `monthly` con `day_of_month`, o `yearly` con `month_of_year` + `day_of_month` (el 29 de febrero cae el 28 en años no bisiestos). `start_date` por defecto es el inicio del período actual; el fin es `end_date` o `max_occurrences` (1 a 1000), nunca los dos. `account_id` opcional. Genera de una el período actual |
+| PUT | `/api/recurring/<id>` | Edita una plantilla (mismos campos; sin `start_date` conserva el que tenía); si queda activa, pone al día lo que falte sin duplicar el período en curso |
 | DELETE | `/api/recurring/<id>` | Borra una plantilla; los movimientos que ya generó no se borran, quedan sueltos |
 | GET | `/api/installments` | Compras en cuotas: primero las que tienen cuotas pendientes. Cada una trae `generated` (cuotas ya cargadas como gastos), `pending`, `pending_amount`, `installment_amount` y `next_date` |
 | POST | `/api/installments` | Crea una compra en cuotas `{total_amount, installments, description, first_date, category_id, account_id}` (`installments` de 2 a 72; `first_date` = fecha de compra y de la 1.ª cuota; `account_id` opcional). Cada cuota se genera como gasto cuando llega su mes (las ya vencidas, de una); los centavos del redondeo van en la primera. Los gastos que son cuotas traen `installment: {plan_id, number, total}` |
@@ -46,6 +47,13 @@ Todas las rutas, salvo `/api/health`, `/api/auth/register` y `/api/auth/login`, 
 | POST | `/api/transfers` | Crea una transferencia `{from_account_id, to_account_id, amount, date, description}` (descripción opcional, por defecto "Transferencia"); no cuenta como gasto ni ingreso |
 | PUT | `/api/transfers/<id>` | Edita una transferencia (mismos campos) |
 | DELETE | `/api/transfers/<id>` | Borra una transferencia |
-| GET | `/api/summary?month=YYYY-MM` | Gastos, ingresos y balance del mes, con desglose por categoría de ambos |
+| GET | `/api/goals` | Metas de ahorro: primero las que faltan (por fecha objetivo), después las cumplidas. Cada una trae `saved`, `remaining`, `progress` (0–100), `completed`, `overdue` y `monthly_needed` (cuánto ahorrar por mes para llegar a la fecha) |
+| POST | `/api/goals` | Crea una meta `{name, target_amount, target_date, account_id}` (`target_date` y `account_id` opcionales). Sin cuenta, lo ahorrado es la suma de sus aportes; con cuenta, es el saldo de esa cuenta. Un nombre repetido da 409 |
+| PUT | `/api/goals/<id>` | Edita una meta (mismos campos); vincular a una cuenta una meta con aportes da 409 |
+| DELETE | `/api/goals/<id>` | Borra la meta y sus aportes (no mueve plata: los aportes son virtuales) |
+| GET | `/api/goals/<id>/contributions` | Aportes y retiros de una meta, más recientes primero |
+| POST | `/api/goals/<id>/contributions` | Aporte (monto positivo) o retiro (negativo) `{amount, date, note}`; devuelve la meta actualizada. 409 si la meta sigue una cuenta; 400 si el retiro deja lo ahorrado en negativo. No cuenta como gasto ni ingreso |
+| DELETE | `/api/goals/<id>/contributions/<id>` | Borra un aporte; 400 si sin él lo ahorrado quedaría en negativo |
+| GET | `/api/summary?month=YYYY-MM` | Gastos, ingresos y balance del mes, con desglose por categoría de ambos (cada fila con `category_id`, nombre, `icon` y total) |
 | GET | `/api/summary/history?granularity=month&periods=6&end=YYYY-MM-DD` | Ingresos, gastos y balance por periodo (`granularity`: `day`, `week`, `month` u `year`; `periods` según el máximo de cada una: 90/52/24/10), con ceros en los periodos sin datos |
 

@@ -1,5 +1,8 @@
 """Carga una cuenta de demostración con ~6 meses de movimientos, a través de la API.
 
+Además de los movimientos crea presupuestos, recurrentes, cuentas con una transferencia,
+una compra en cuotas y dos metas de ahorro: lo que se ve en docs/capturas/.
+
 Sirve para probar la app o sacar capturas sin escribir datos a mano. Solo usa la
 biblioteca estándar y habla con la API como lo haría el navegador, así que funciona
 igual contra el stack de Docker que contra el entorno de desarrollo.
@@ -39,6 +42,10 @@ RECURRENTES = [
 ]
 PRESUPUESTOS = {"Comida": 550, "Transporte": 180, "Ocio": 150, "Otros": 120}
 MESES = 6
+# Cuentas además de "Cuenta principal" (que recibe todos los movimientos): nombre, tipo, saldo inicial
+CUENTAS = [("Banco Nación", "bank", 3000), ("Visa", "card", -450), ("Mercado Pago", "wallet", 120)]
+# Categorías de gasto extra, con su emoji
+CATEGORIAS_EXTRA = [("Salud", "\U0001F48A")]  # 💊
 
 
 class Api:
@@ -134,7 +141,34 @@ def main():
             "day_of_month": r["day_of_month"], "category_id": categorias[(r["kind"], r["category"])],
         })
 
-    print(f"Listo: {total} movimientos, {len(PRESUPUESTOS)} presupuestos y {len(RECURRENTES)} recurrentes.")
+    for nombre, icono in CATEGORIAS_EXTRA:
+        api("POST", "/categories", {"name": nombre, "kind": "expense", "icon": icono})
+
+    cuentas = {}
+    for nombre, tipo, saldo in CUENTAS:
+        cuentas[nombre] = api("POST", "/accounts", {"name": nombre, "kind": tipo, "initial_balance": saldo})["id"]
+    api("POST", "/transfers", {
+        "from_account_id": cuentas["Banco Nación"], "to_account_id": cuentas["Mercado Pago"],
+        "amount": 200, "date": hoy.isoformat(), "description": "Carga billetera",
+    })
+
+    # Compra en cuotas del mes pasado: ya generó la 1.ª y la del mes en curso
+    api("POST", "/installments", {
+        "description": "Heladera", "total_amount": 1200, "installments": 6,
+        "first_date": meses_atras(hoy, 1).replace(day=8).isoformat(),
+        "category_id": categorias[("expense", "Hogar")], "account_id": cuentas["Visa"],
+    })
+
+    vacaciones = api("POST", "/goals", {
+        "name": "Vacaciones", "target_amount": 2000, "target_date": date(hoy.year + 1, 6, 30).isoformat(),
+    })
+    api("POST", f"/goals/{vacaciones['id']}/contributions", {"amount": 650, "date": hoy.isoformat()})
+    api("POST", "/goals", {"name": "Fondo de emergencia", "target_amount": 5000})
+
+    print(
+        f"Listo: {total} movimientos, {len(PRESUPUESTOS)} presupuestos, {len(RECURRENTES)} recurrentes, "
+        f"{len(CUENTAS)} cuentas extra, 1 compra en cuotas y 2 metas."
+    )
     print(f"Entra en {args.url}/login con {args.email} / {args.password}")
 
 
