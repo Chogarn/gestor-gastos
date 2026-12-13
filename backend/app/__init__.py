@@ -45,6 +45,7 @@ def create_app(config=None):
     from .routes.auth import bp as auth_bp
     from .routes.categories import bp as categories_bp
     from .routes.expenses import bp as expenses_bp
+    from .routes.goals import bp as goals_bp
     from .routes.incomes import bp as incomes_bp
     from .routes.installments import bp as installments_bp
     from .routes.profile import bp as profile_bp
@@ -56,6 +57,7 @@ def create_app(config=None):
         auth_bp,
         categories_bp,
         expenses_bp,
+        goals_bp,
         incomes_bp,
         installments_bp,
         profile_bp,

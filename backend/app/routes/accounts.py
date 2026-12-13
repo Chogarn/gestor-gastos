@@ -69,7 +69,12 @@ def delete_account(account_id):
         return jsonify(errors={"account": "Es tu única cuenta, no se puede borrar"}), 409
     if account_in_use(account):
         return (
-            jsonify(errors={"account": "Tiene movimientos o transferencias, no se puede borrar"}),
+            jsonify(
+                errors={
+                    "account": "Tiene movimientos, transferencias o metas de ahorro, "
+                    "no se puede borrar"
+                }
+            ),
             409,
         )
     db.session.delete(account)

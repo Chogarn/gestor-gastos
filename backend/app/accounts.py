@@ -12,6 +12,7 @@ from .models import (
     Income,
     InstallmentPlan,
     RecurringTransaction,
+    SavingsGoal,
     Transfer,
 )
 from .schemas import ValidationError
@@ -70,12 +71,14 @@ def account_balances(user_id):
 
 
 def account_in_use(account):
-    """True si algún movimiento, plantilla, compra en cuotas o transferencia usa la cuenta."""
+    """True si algún movimiento, plantilla, compra en cuotas, transferencia o meta de ahorro
+    usa la cuenta."""
     checks = (
         Expense.query.filter_by(account_id=account.id),
         Income.query.filter_by(account_id=account.id),
         RecurringTransaction.query.filter_by(account_id=account.id),
         InstallmentPlan.query.filter_by(account_id=account.id),
+        SavingsGoal.query.filter_by(account_id=account.id),
         Transfer.query.filter(
             (Transfer.from_account_id == account.id) | (Transfer.to_account_id == account.id)
         ),

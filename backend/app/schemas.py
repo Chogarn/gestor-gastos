@@ -250,7 +250,7 @@ def validate_recurring(data):
             f"Debe ser un número entre 1 y {MAX_OCCURRENCES}",
         )
     if end_date and max_occurrences is not None:
-        errors["end_date"] = "Elegí una fecha de fin o una cantidad de repeticiones, no las dos"
+        errors["end_date"] = "Elige una fecha de fin o una cantidad de repeticiones, no las dos"
     if start_date and end_date and end_date < start_date:
         errors["end_date"] = "No puede ser anterior a la fecha de inicio"
 
@@ -423,3 +423,59 @@ def validate_installment_plan(data):
         "category_id": category_id,
         "account_id": account_id,
     }
+
+
+def validate_goal(data):
+    """Meta de ahorro: nombre, monto objetivo (> 0), fecha objetivo opcional y cuenta
+    vinculada opcional (`account_id` null = la meta suma sus propios aportes)."""
+    data = data or {}
+    errors = {}
+
+    name = str(data.get("name") or "").strip()
+    if not name or len(name) > 100:
+        errors["name"] = "Obligatorio, máximo 100 caracteres"
+
+    target = _validate_amount({"amount": data.get("target_amount")}, {})
+    if target is None:
+        errors["target_amount"] = "Debe ser un número mayor que 0"
+
+    target_date = _optional_date(data, "target_date", errors)
+
+    account_id = data.get("account_id")
+    if account_id is not None and not _is_id(account_id):
+        errors["account_id"] = "Debe ser un id de cuenta"
+
+    if errors:
+        raise ValidationError(errors)
+    return {
+        "name": name,
+        "target_amount": target,
+        "target_date": target_date,
+        "account_id": account_id,
+    }
+
+
+def validate_contribution(data):
+    """Aporte (positivo) o retiro (negativo) de una meta: monto distinto de 0, fecha y
+    nota opcional. Que un retiro no deje la meta en negativo lo controla la ruta."""
+    data = data or {}
+    errors = {}
+
+    raw = data.get("amount")
+    amount = None if raw is None or isinstance(raw, bool) else _parse_money(raw, True)
+    if amount is None or amount == 0:
+        errors["amount"] = "Debe ser un número distinto de 0"
+
+    try:
+        day = date.fromisoformat(data.get("date"))
+    except (TypeError, ValueError):
+        errors["date"] = "Formato esperado: YYYY-MM-DD"
+        day = None
+
+    note = str(data.get("note") or "").strip() or None
+    if note and len(note) > 200:
+        errors["note"] = "Máximo 200 caracteres"
+
+    if errors:
+        raise ValidationError(errors)
+    return {"amount": amount, "date": day, "note": note}

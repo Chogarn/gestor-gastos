@@ -165,6 +165,44 @@ export type Transfer = {
 
 export type TransferInput = Omit<Transfer, "id" | "from_account" | "to_account">;
 
+/** Meta de ahorro: suma sus aportes o, si tiene `account_id`, sigue el saldo de esa cuenta */
+export type SavingsGoal = {
+  id: number;
+  name: string;
+  target_amount: string;
+  /** YYYY-MM-DD, opcional */
+  target_date: string | null;
+  account_id: number | null;
+  account: string | null;
+  saved: string;
+  remaining: string;
+  /** 0 a 100 */
+  progress: number;
+  completed: boolean;
+  /** Pasó la fecha objetivo sin llegar */
+  overdue: boolean;
+  /** Cuánto ahorrar por mes para llegar a la fecha (null sin fecha, cumplida o vencida) */
+  monthly_needed: string | null;
+};
+
+export type SavingsGoalInput = {
+  name: string;
+  target_amount: string;
+  target_date: string | null;
+  account_id: number | null;
+};
+
+/** Aporte (positivo) o retiro (negativo) de una meta sin cuenta vinculada */
+export type GoalContribution = {
+  id: number;
+  goal_id: number;
+  amount: string;
+  date: string;
+  note: string | null;
+};
+
+export type GoalContributionInput = Omit<GoalContribution, "id" | "goal_id">;
+
 export type CategoryTotal = { category_id: number; category: string; total: string };
 
 export type Summary = {
@@ -367,6 +405,25 @@ export const api = {
     update: (id: number, data: TransferInput) =>
       request<Transfer>(`/transfers/${id}`, { method: "PUT", body: JSON.stringify(data) }),
     remove: (id: number) => request<void>(`/transfers/${id}`, { method: "DELETE" }),
+  },
+
+  goals: {
+    list: () => request<SavingsGoal[]>("/goals"),
+    create: (data: SavingsGoalInput) =>
+      request<SavingsGoal>("/goals", { method: "POST", body: JSON.stringify(data) }),
+    update: (id: number, data: SavingsGoalInput) =>
+      request<SavingsGoal>(`/goals/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+    /** Borra también sus aportes */
+    remove: (id: number) => request<void>(`/goals/${id}`, { method: "DELETE" }),
+    contributions: (id: number) => request<GoalContribution[]>(`/goals/${id}/contributions`),
+    /** Aporte o retiro (monto negativo); devuelve la meta actualizada */
+    contribute: (id: number, data: GoalContributionInput) =>
+      request<SavingsGoal>(`/goals/${id}/contributions`, {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    removeContribution: (id: number, contributionId: number) =>
+      request<SavingsGoal>(`/goals/${id}/contributions/${contributionId}`, { method: "DELETE" }),
   },
 
   summary: (month: string) => request<Summary>(`/summary?month=${month}`),

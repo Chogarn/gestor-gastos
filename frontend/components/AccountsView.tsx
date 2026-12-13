@@ -2,11 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Account, ApiError, Transfer, api, isUnauthorized } from "@/lib/api";
+import { Account, ApiError, SavingsGoal, Transfer, api, isUnauthorized } from "@/lib/api";
 import { ACCOUNT_KIND_LABELS } from "@/lib/accounts";
 import { formatDayHeader } from "@/lib/transactions";
 import { useFormatMoney } from "@/lib/user-context";
 import AccountModal from "./AccountModal";
+import GoalsSection from "./GoalsSection";
 import { PencilIcon, TrashIcon } from "./icons";
 import TransferModal from "./TransferModal";
 
@@ -20,7 +21,7 @@ const deleteButton = "rounded-md p-1.5 text-red-600 hover:bg-zinc-100 dark:hover
 
 /**
  * Página Cuentas: saldo total, una tarjeta por cuenta (efectivo, banco, tarjeta...) con su
- * saldo, y las transferencias entre cuentas. Los saldos los calcula el backend; acá solo se
+ * saldo, las transferencias entre cuentas y las metas de ahorro (`GoalsSection`). Los saldos los calcula el backend; acá solo se
  * suman para el total.
  */
 export default function AccountsView() {
@@ -28,6 +29,7 @@ export default function AccountsView() {
   const formatMoney = useFormatMoney();
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
+  const [goals, setGoals] = useState<SavingsGoal[]>([]);
   const [error, setError] = useState("");
   // Cuenta en edición: `null` = cerrado, "new" = alta
   const [editingAccount, setEditingAccount] = useState<Account | "new" | null>(null);
@@ -38,11 +40,14 @@ export default function AccountsView() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.accounts.list(), api.transfers.list()])
-      .then(([accs, trs]) => {
+    // Metas junto con las cuentas: una meta vinculada sigue el saldo de una cuenta, así que
+    // cualquier cambio acá (transferencia, saldo inicial) también la mueve.
+    Promise.all([api.accounts.list(), api.transfers.list(), api.goals.list()])
+      .then(([accs, trs, gls]) => {
         if (cancelled) return;
         setAccounts(accs);
         setTransfers(trs);
+        setGoals(gls);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -227,6 +232,17 @@ export default function AccountsView() {
           </ul>
         )}
       </section>
+
+      <GoalsSection
+        goals={goals}
+        accounts={accounts}
+        onChanged={() => {
+          setError("");
+          reload();
+        }}
+        onUnauthorized={goToLogin}
+        onError={setError}
+      />
 
       {editingAccount && (
         <AccountModal

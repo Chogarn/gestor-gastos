@@ -347,3 +347,87 @@ class RecurringTransaction(db.Model):
             "next_date": next_date.isoformat() if next_date else None,
             "finished": next_date is None,
         }
+
+
+# Meta de ahorro ("Vacaciones: 500.000 para marzo"). Lo ahorrado sale de dos lugares:
+# - sin cuenta vinculada: la suma de sus aportes (GoalContribution). Es plata "apartada" de
+#   forma virtual: no mueve saldos ni cuenta como gasto (como las transferencias).
+# - con `account_id`: el saldo de esa cuenta (para quien ya guarda los ahorros en una cuenta
+#   aparte). En ese modo no se cargan aportes: la API los rechaza.
+class SavingsGoal(db.Model):
+    __tablename__ = "savings_goals"
+    __table_args__ = (db.UniqueConstraint("user_id", "name", name="uq_savings_goals_user_name"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    name = db.Column(db.String(100), nullable=False)
+    target_amount = db.Column(db.Numeric(12, 2), nullable=False)
+    # Fecha para la que se quiere juntar (opcional): con ella se calcula cuánto por mes
+    target_date = db.Column(db.Date, nullable=True)
+    account_id = db.Column(db.Integer, db.ForeignKey("accounts.id"), nullable=True, index=True)
+    created_at = db.Column(
+        db.DateTime(timezone=True), nullable=False, server_default=db.func.now()
+    )
+
+    account = db.relationship("Account")
+
+    def to_dict(self, saved, today=None):
+        """`saved`: lo ahorrado (suma de aportes o saldo de la cuenta; lo calcula la ruta).
+        Un saldo negativo de la cuenta cuenta como 0 para el progreso."""
+        today = today or date.today()
+        cents = Decimal("0.01")
+        saved = Decimal(saved).quantize(cents)
+        progress_base = max(saved, Decimal("0"))
+        remaining = max(self.target_amount - progress_base, Decimal("0")).quantize(cents)
+        completed = remaining == 0
+        overdue = bool(self.target_date and self.target_date < today and not completed)
+
+        # Meses que quedan contando el de la fecha objetivo pero no el actual (en diciembre,
+        # para marzo: enero, febrero y marzo = 3); como mínimo 1, si la fecha es este mes.
+        monthly_needed = None
+        if self.target_date and not completed and not overdue:
+            months = (self.target_date.year - today.year) * 12 + (
+                self.target_date.month - today.month
+            )
+            monthly_needed = (remaining / max(months, 1)).quantize(cents)
+
+        return {
+            "id": self.id,
+            "name": self.name,
+            "target_amount": str(self.target_amount),
+            "target_date": self.target_date.isoformat() if self.target_date else None,
+            "account_id": self.account_id,
+            "account": self.account.name if self.account else None,
+            "saved": str(saved),
+            "remaining": str(remaining),
+            # 0 a 100, entero (redondeado hacia abajo: no muestra 100% si falta un centavo)
+            "progress": int(progress_base * 100 // self.target_amount) if not completed else 100,
+            "completed": completed,
+            "overdue": overdue,
+            "monthly_needed": str(monthly_needed) if monthly_needed is not None else None,
+        }
+
+
+# Aporte (monto positivo) o retiro (negativo) de una meta sin cuenta vinculada.
+class GoalContribution(db.Model):
+    __tablename__ = "goal_contributions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    goal_id = db.Column(
+        db.Integer,
+        db.ForeignKey("savings_goals.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    amount = db.Column(db.Numeric(12, 2), nullable=False)
+    date = db.Column(db.Date, nullable=False)
+    note = db.Column(db.String(200), nullable=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "goal_id": self.goal_id,
+            "amount": str(self.amount),
+            "date": self.date.isoformat(),
+            "note": self.note,
+        }

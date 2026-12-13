@@ -194,7 +194,7 @@ export default function TransactionsSection({ view }: { view: View }) {
     } catch (err) {
       if (isUnauthorized(err)) goToLogin();
       else if (err instanceof ApiError && err.status === 400) setFilterError(err.message);
-      else setError("No se pudo exportar. Probá de nuevo en un rato.");
+      else setError("No se pudo exportar. Prueba de nuevo en un rato.");
     } finally {
       setExporting(false);
     }
