@@ -28,14 +28,15 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
 
 - **Cuentas de usuario** con registro e inicio de sesión; cada persona solo ve sus propios datos.
 - **Gastos e ingresos** con categorías propias (separadas para gastos e ingresos, se pueden renombrar), búsqueda por texto y filtros por mes, categoría, rango de fechas y monto, edición y borrado, y exportación a CSV para Excel de lo que muestra la lista.
-- **Resumen mensual**: balance con comparación contra el mes anterior (en los totales y en cada categoría) y proyección a fin de mes, totales y desglose por categoría con gráfico circular.
+- **Resumen mensual**: balance con comparación contra el mes anterior (en los totales y en cada categoría), proyección a fin de mes, próximos vencimientos de los siguientes 30 días (recurrentes y cuotas), totales y desglose por categoría con gráfico circular.
 - **Evolución** de ingresos y gastos por día, semana, mes o año; al pulsar un punto del gráfico se filtra ese mes.
 - **Presupuestos por categoría** con barra de progreso que pasa de verde a ámbar (80 %) y a rojo al superarse.
 - **Cuentas** (efectivo, banco, tarjeta, billetera virtual) con saldo propio, y **transferencias** entre ellas que no cuentan como gasto ni ingreso.
-- **Movimientos recurrentes** (sueldo, alquiler, suscripciones…) que se generan solos cada mes, con pausa y reanudación.
+- **Metas de ahorro** con barra de progreso y cuánto ahorrar por mes para llegar a la fecha: con aportes y retiros propios o siguiendo el saldo de una cuenta.
+- **Movimientos recurrentes** (sueldo, alquiler, gimnasio, seguro anual…) semanales, mensuales o anuales, con fecha de inicio y de fin (o una cantidad de repeticiones), que se generan solos, con pausa y reanudación.
 - **Compras en cuotas**: una compra de 1.200 en 6 cuotas se carga una vez y cada mes aparece su cuota como gasto, con lo que falta pagar y la próxima cuota a la vista.
 - **Perfil**: nombre, moneda de visualización (10 monedas), estadísticas y cambio de contraseña.
-- **Modo claro/oscuro** sin parpadeo al cargar, y diseño responsive con navegación inferior en el móvil.
+- **Modo claro/oscuro** sin parpadeo al cargar, y diseño responsive con navegación inferior y botón flotante "+" para cargar rápido en el móvil.
 
 ## Stack
 
@@ -45,7 +46,7 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
 | Backend | Python 3.12, Flask 3, SQLAlchemy, Alembic (Flask-Migrate), Flask-Limiter, Gunicorn |
 | Base de datos | PostgreSQL 16 (SQLite en los tests) |
 | Infraestructura | Docker Compose, Caddy (HTTPS automático con Let's Encrypt) para producción |
-| Calidad | Pytest (258 tests), ESLint, `tsc`, GitHub Actions, Dependabot, `pip-audit` / `npm audit` |
+| Calidad | Pytest (304 tests), ESLint, `tsc`, GitHub Actions, Dependabot, `pip-audit` / `npm audit` |
 
 ## Decisiones técnicas destacadas
 
@@ -127,7 +128,8 @@ docs/           referencia de la API y capturas
 
 - **Cuentas de usuario:** al registrarse se crean las categorías por defecto (Comida, Transporte, Hogar, Ocio, Otros; Salario, Freelance, Inversiones, Otros) y una cuenta "Cuenta principal". La sesión dura 30 días; cambiar `SECRET_KEY` cierra todas las sesiones.
 - **Moneda:** cada usuario elige la suya desde el perfil; solo cambia cómo se muestran los importes, no los convierte.
-- **Recurrentes:** pausar una plantilla deja de generar sin borrar nada; al reanudarla se pone al día de una vez. Editar o borrar una plantilla no toca los movimientos que ya generó.
+- **Recurrentes:** pausar una plantilla deja de generar sin borrar nada; al reanudarla se pone al día de una vez. Editar o borrar una plantilla no toca los movimientos que ya generó, y cambiarle el día o la frecuencia no duplica el período en curso. Las anuales aparecen al empezar su mes, no antes.
+- **Metas de ahorro:** los aportes a mano son plata apartada de forma virtual (no mueven el saldo de ninguna cuenta ni cuentan como gasto); una meta vinculada a una cuenta sigue su saldo, y para ahorrar se transfiere a esa cuenta.
 - **Cuotas:** a diferencia de las recurrentes, una compra en cuotas es una sola compra: editarla recalcula las cuotas ya cargadas y borrarla las borra todas. Una cuota suelta se puede editar (por ejemplo, para sumarle intereses) pero no borrar.
 - **Categorías:** borrar una pide confirmación, y el servidor lo rechaza si tiene movimientos o plantillas asociadas.
 - **Datos:** viven en el volumen `pgdata` y sobreviven a `docker compose down` (`docker compose down -v` los borra).
@@ -147,7 +149,7 @@ Variables del archivo `.env` (ver `.env.example`):
 
 - No hay verificación de email ni recuperación de contraseña (requieren enviar correos).
 - El límite de intentos de acceso es por cuenta, no por IP: el proxy de Next.js no reenvía la IP real del visitante.
-- Ideas pendientes: exportar a CSV, recuperación de contraseña por email.
+- Ideas pendientes: importar extractos bancarios en CSV, alertas de presupuesto, recuperación de contraseña por email.
 
 ## Licencia
 
