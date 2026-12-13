@@ -3,6 +3,7 @@ from flask import Blueprint, jsonify, request
 from .. import db
 from ..accounts import resolve_account
 from ..auth import current_user_id, get_owned_or_404, require_login
+from ..export import transactions_csv
 from ..filters import filtered_transactions
 from ..models import EXPENSE, Category, Expense
 from ..schemas import ValidationError, validate_transaction
@@ -26,6 +27,12 @@ def _check_category(category_id):
 def list_expenses():
     query = filtered_transactions(Expense, request.args)
     return jsonify([e.to_dict() for e in query.all()])
+
+
+@bp.get("/expenses/export")
+def export_expenses():
+    """Los mismos filtros que el listado, como CSV para Excel (ver app/export.py)."""
+    return transactions_csv(Expense, EXPENSE, request.args)
 
 
 @bp.post("/expenses")

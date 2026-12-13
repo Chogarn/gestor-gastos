@@ -178,15 +178,23 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const fields: Record<string, string> = body.errors ?? {};
-    throw new ApiError(
-      Object.values(fields).join(". ") || "Error inesperado",
-      res.status,
-      fields,
-    );
-  }
+  if (!res.ok) throw apiError(res, body);
   return body as T;
+}
+
+/** Respuesta no-OK -> ApiError con los errores por campo del backend (`{errors: {...}}`) */
+function apiError(res: Response, body: { errors?: Record<string, string> }): ApiError {
+  const fields = body.errors ?? {};
+  return new ApiError(Object.values(fields).join(". ") || "Error inesperado", res.status, fields);
+}
+
+/** Descarga un archivo (GET): su contenido y el nombre que propone el backend en
+ * `Content-Disposition`. Los errores llegan como JSON, igual que en `request`. */
+async function download(path: string, fallbackName: string) {
+  const res = await fetch(`${API_BASE}${path}`);
+  if (!res.ok) throw apiError(res, await res.json().catch(() => ({})));
+  const match = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "");
+  return { blob: await res.blob(), filename: match?.[1] ?? fallbackName };
 }
 
 export type ListOptions = {
@@ -205,6 +213,21 @@ export type ListOptions = {
   maxAmount?: string;
 };
 
+/** Filtros de `ListOptions` -> query string del backend (sin el "?") */
+function listParams(opts: ListOptions): string {
+  const params = new URLSearchParams();
+  if (opts.month) params.set("month", opts.month);
+  if (opts.categoryId) params.set("category_id", String(opts.categoryId));
+  if (opts.accountId) params.set("account_id", String(opts.accountId));
+  if (opts.limit) params.set("limit", String(opts.limit));
+  if (opts.q) params.set("q", opts.q);
+  if (opts.dateFrom) params.set("date_from", opts.dateFrom);
+  if (opts.dateTo) params.set("date_to", opts.dateTo);
+  if (opts.minAmount) params.set("min_amount", opts.minAmount);
+  if (opts.maxAmount) params.set("max_amount", opts.maxAmount);
+  return params.toString();
+}
+
 /** Endpoints CRUD de gastos (`/expenses`) o de ingresos (`/incomes`): tienen el mismo contrato. */
 function transactionsApi(path: "/expenses" | "/incomes") {
   return {
@@ -212,18 +235,14 @@ function transactionsApi(path: "/expenses" | "/incomes") {
      * Los filtros se combinan; ver `backend/app/filters.py` (`q` busca en descripción y
      * categoría; fechas y montos incluyen ambos extremos). */
     list: (opts: ListOptions = {}) => {
-      const params = new URLSearchParams();
-      if (opts.month) params.set("month", opts.month);
-      if (opts.categoryId) params.set("category_id", String(opts.categoryId));
-      if (opts.accountId) params.set("account_id", String(opts.accountId));
-      if (opts.limit) params.set("limit", String(opts.limit));
-      if (opts.q) params.set("q", opts.q);
-      if (opts.dateFrom) params.set("date_from", opts.dateFrom);
-      if (opts.dateTo) params.set("date_to", opts.dateTo);
-      if (opts.minAmount) params.set("min_amount", opts.minAmount);
-      if (opts.maxAmount) params.set("max_amount", opts.maxAmount);
-      const query = params.toString();
+      const query = listParams(opts);
       return request<Transaction[]>(query ? `${path}?${query}` : path);
+    },
+    /** CSV para Excel con lo mismo que devolvería `list` con esos filtros, pero sin límite
+     * de filas (ver `backend/app/export.py`). */
+    exportCsv: (opts: Omit<ListOptions, "limit"> = {}) => {
+      const query = listParams(opts);
+      return download(`${path}/export${query ? `?${query}` : ""}`, `${path.slice(1)}.csv`);
     },
     create: (data: TransactionInput) =>
       request<Transaction>(path, { method: "POST", body: JSON.stringify(data) }),

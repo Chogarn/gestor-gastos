@@ -31,6 +31,10 @@ type Props = {
   amountClass: string;
   onEdit: (item: Transaction) => void;
   onDelete: (item: Transaction) => void;
+  /** Baja lo que muestra la lista (mismos filtros) como CSV para Excel */
+  onExport: () => void;
+  /** Hay una descarga en curso */
+  exporting: boolean;
 };
 
 const fieldClass =
@@ -51,6 +55,8 @@ export default function TransactionList({
   amountClass,
   onEdit,
   onDelete,
+  onExport,
+  exporting,
 }: Props) {
   const formatMoney = useFormatMoney();
   const panelId = useId();
@@ -103,6 +109,15 @@ export default function TransactionList({
           }`}
         >
           Filtros{panelCount > 0 ? ` (${panelCount})` : ""}
+        </button>
+        <button
+          type="button"
+          onClick={onExport}
+          disabled={exporting || items.length === 0}
+          title="Baja lo que ves en la lista, con los filtros puestos, para abrir en Excel"
+          className={`${fieldClass} font-medium hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-zinc-900`}
+        >
+          {exporting ? "Exportando…" : "Exportar CSV"}
         </button>
       </div>
 

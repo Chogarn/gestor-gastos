@@ -67,6 +67,7 @@ export default function TransactionsSection({ view }: { view: View }) {
   const [filters, setFilters] = useState<TransactionFilters>(EMPTY_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState<TransactionFilters>(EMPTY_FILTERS);
   const [filterError, setFilterError] = useState("");
+  const [exporting, setExporting] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [previous, setPrevious] = useState<PreviousTotals | null>(null);
   const [editing, setEditing] = useState<Transaction | null>(null);
@@ -164,6 +165,30 @@ export default function TransactionsSection({ view }: { view: View }) {
     }
     if (editing?.id === item.id) setEditing(null);
     reload();
+  }
+
+  // Baja exactamente lo que muestra la lista: los filtros ya aplicados (no los que se
+  // están tipeando) y la categoría elegida.
+  async function exportCsv() {
+    setExporting(true);
+    try {
+      const { blob, filename } = await resource.exportCsv({
+        ...toListOptions(appliedFilters, month),
+        categoryId: categoryFilter || undefined,
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      if (isUnauthorized(err)) goToLogin();
+      else if (err instanceof ApiError && err.status === 400) setFilterError(err.message);
+      else setError("No se pudo exportar. Probá de nuevo en un rato.");
+    } finally {
+      setExporting(false);
+    }
   }
 
   // Si la categoría borrada era la del filtro activo, se resetea a "Todas" para no
@@ -276,6 +301,8 @@ export default function TransactionsSection({ view }: { view: View }) {
           amountClass={config.amountClass}
           onEdit={setEditing}
           onDelete={remove}
+          onExport={exportCsv}
+          exporting={exporting}
         />
       </TabPanel>
 

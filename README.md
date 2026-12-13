@@ -27,7 +27,7 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
 ## Funcionalidades
 
 - **Cuentas de usuario** con registro e inicio de sesión; cada persona solo ve sus propios datos.
-- **Gastos e ingresos** con categorías propias (separadas para gastos e ingresos, se pueden renombrar), búsqueda por texto y filtros por mes, categoría, rango de fechas y monto, edición y borrado.
+- **Gastos e ingresos** con categorías propias (separadas para gastos e ingresos, se pueden renombrar), búsqueda por texto y filtros por mes, categoría, rango de fechas y monto, edición y borrado, y exportación a CSV para Excel de lo que muestra la lista.
 - **Resumen mensual**: balance con comparación contra el mes anterior (en los totales y en cada categoría) y proyección a fin de mes, totales y desglose por categoría con gráfico circular.
 - **Evolución** de ingresos y gastos por día, semana, mes o año; al pulsar un punto del gráfico se filtra ese mes.
 - **Presupuestos por categoría** con barra de progreso que pasa de verde a ámbar (80 %) y a rojo al superarse.
@@ -45,7 +45,7 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
 | Backend | Python 3.12, Flask 3, SQLAlchemy, Alembic (Flask-Migrate), Flask-Limiter, Gunicorn |
 | Base de datos | PostgreSQL 16 (SQLite en los tests) |
 | Infraestructura | Docker Compose, Caddy (HTTPS automático con Let's Encrypt) para producción |
-| Calidad | Pytest (146 tests), ESLint, `tsc`, GitHub Actions, Dependabot, `pip-audit` / `npm audit` |
+| Calidad | Pytest (258 tests), ESLint, `tsc`, GitHub Actions, Dependabot, `pip-audit` / `npm audit` |
 
 ## Decisiones técnicas destacadas
 
