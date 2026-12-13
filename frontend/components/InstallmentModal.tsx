@@ -15,6 +15,7 @@ import { MAX_INSTALLMENTS, MIN_INSTALLMENTS, splitInstallments } from "@/lib/ins
 import { useFormatMoney } from "@/lib/user-context";
 import AccountSelect from "./AccountSelect";
 import Modal from "./Modal";
+import { FormSkeleton } from "./Skeleton";
 
 type Props = {
   /** Categorías de gasto */
@@ -75,7 +76,7 @@ export default function InstallmentModal({
   return (
     <Modal title={editing ? "Editar compra en cuotas" : "Nueva compra en cuotas"} onClose={onClose}>
       {accounts === null ? (
-        <p className="text-sm text-zinc-500">Cargando…</p>
+        <FormSkeleton fields={5} />
       ) : (
         <form onSubmit={handleSubmit} className="grid gap-3 sm:grid-cols-2">
           {/* autoFocus: el formulario se monta cuando cargan las cuentas (ver TransactionForm) */}

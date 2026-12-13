@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Account,
   ApiError,
@@ -24,6 +24,7 @@ import EvolutionChart, { DEFAULT_PERIODS } from "./EvolutionChart";
 import { ChartIcon, ListIcon, TagIcon, TargetIcon, TrendIcon } from "./icons";
 import MonthPicker from "./MonthPicker";
 import InstallmentSection from "./InstallmentSection";
+import { useToast } from "./Feedback";
 import QuickAddFab from "./QuickAddFab";
 import RecurringSection from "./RecurringSection";
 import { TabList, TabPanel } from "./Tabs";
@@ -63,6 +64,14 @@ export default function TransactionsSection({ view }: { view: View }) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [items, setItems] = useState<Transaction[]>([]);
+  // Movimientos borrados que esperan el "Deshacer": se ocultan de la lista al toque, pero el
+  // DELETE recién sale cuando el aviso se va (ver `remove`)
+  const [hiddenIds, setHiddenIds] = useState<ReadonlySet<number>>(new Set());
+  const visibleItems = useMemo(
+    () => (hiddenIds.size ? items.filter((i) => !hiddenIds.has(i.id)) : items),
+    [items, hiddenIds],
+  );
+  const toast = useToast();
   // `filters` se actualiza en cada tecla (lo que se ve en los campos); `appliedFilters` es
   // la misma copia pero con un retraso, para no pedir la lista al backend por cada letra.
   const [filters, setFilters] = useState<TransactionFilters>(EMPTY_FILTERS);
@@ -162,18 +171,42 @@ export default function TransactionsSection({ view }: { view: View }) {
     setEditing(null);
   }
 
-  async function remove(item: Transaction) {
-    if (!confirm(`¿Borrar "${item.description}"?`)) return;
-    try {
-      await resource.remove(item.id);
-    } catch (err) {
-      if (isUnauthorized(err)) goToLogin();
-      // 409 trae el motivo (p. ej. una cuota suelta, que no se puede borrar)
-      else setError(err instanceof ApiError && err.status === 409 ? err.message : "No se pudo borrar");
-      return;
-    }
+  function setHidden(id: number, hidden: boolean) {
+    setHiddenIds((prev) => {
+      const next = new Set(prev);
+      if (hidden) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  // Borrar con "Deshacer" en vez de preguntar antes: el movimiento desaparece de la lista
+  // al toque y el DELETE recién se manda cuando el aviso se va (5 s, ×, otro aviso, cerrar
+  // la pestaña). Así deshacer es solo volver a mostrarlo, sin recrear nada en el backend
+  // (recrearlo perdería su id y el vínculo con su recurrente). Mientras tanto los totales
+  // y gráficos todavía lo cuentan; se actualizan con el `reload()` tras borrarlo de verdad.
+  function remove(item: Transaction) {
+    setHidden(item.id, true);
     if (editing?.id === item.id) setEditing(null);
-    reload();
+    const noun = config.noun.charAt(0).toUpperCase() + config.noun.slice(1);
+    toast({
+      message: `${noun} "${item.description}" borrado`,
+      action: { label: "Deshacer", onClick: () => setHidden(item.id, false) },
+      onDismiss: async () => {
+        try {
+          await resource.remove(item.id);
+        } catch (err) {
+          setHidden(item.id, false);
+          if (isUnauthorized(err)) goToLogin();
+          // 409 trae el motivo (p. ej. una cuota suelta, que no se puede borrar)
+          else setError(err instanceof ApiError && err.status === 409 ? err.message : "No se pudo borrar");
+          return;
+        }
+        // Queda en `hiddenIds`: ya no vuelve en la lista, y sacarlo antes de que llegue la
+        // nueva lo haría aparecer un instante
+        reload();
+      },
+    });
   }
 
   // Baja exactamente lo que muestra la lista: los filtros ya aplicados (no los que se
@@ -300,7 +333,7 @@ export default function TransactionsSection({ view }: { view: View }) {
         </div>
         <TransactionList
           emptyText={config.emptyText}
-          items={items}
+          items={visibleItems}
           categories={categories}
           accounts={accounts}
           filter={categoryFilter}
@@ -318,7 +351,7 @@ export default function TransactionsSection({ view }: { view: View }) {
       </TabPanel>
 
       <TabPanel id={tabsId} value="categorias" activeValue={tab}>
-        <section className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+        <section className="rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800">
           <CategoryManager
             kind={config.kind}
             categories={categories}

@@ -40,7 +40,7 @@ export default function Modal({ title, onClose, children, maxWidthClassName = "m
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`w-full ${maxWidthClassName} rounded-xl border border-zinc-200 bg-background p-5 shadow-lg dark:border-zinc-800`}
+        className={`w-full ${maxWidthClassName} rounded-xl border border-zinc-200 bg-background p-5 shadow-lg motion-safe:animate-dialog-in dark:border-zinc-800`}
       >
         <div className="mb-4 flex items-center justify-between gap-2">
           <h2 id={titleId} className="font-medium">

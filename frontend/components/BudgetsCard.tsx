@@ -41,7 +41,7 @@ export default function BudgetsCard({ categories, byCategory, onChanged, onUnaut
 
   if (categories.length === 0) {
     return (
-      <section className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+      <section className="rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800">
         <p className="py-8 text-center text-sm text-zinc-500">
           Todavía no hay categorías de gasto.
         </p>
@@ -50,7 +50,7 @@ export default function BudgetsCard({ categories, byCategory, onChanged, onUnaut
   }
 
   return (
-    <section className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+    <section className="rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800">
       {error && (
         <p role="alert" className="mb-3 text-sm text-red-600">
           {error}

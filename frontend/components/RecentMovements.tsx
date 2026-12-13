@@ -17,7 +17,7 @@ export default function RecentMovements({ items }: Props) {
   const groups = groupByDay(items);
 
   return (
-    <section className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+    <section className="rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800">
       {items.length === 0 ? (
         <p className="py-6 text-center text-sm text-zinc-500">
           Aún no has registrado ningún movimiento.{" "}

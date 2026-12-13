@@ -318,7 +318,9 @@ function transactionsApi(path: "/expenses" | "/incomes") {
         method: "PUT",
         body: JSON.stringify(data),
       }),
-    remove: (id: number) => request<void>(`${path}/${id}`, { method: "DELETE" }),
+    // keepalive: el borrado con "Deshacer" se manda al irse el aviso, que puede ser justo
+    // al cerrar la pestaña (pagehide); sin esto el navegador podría cortar el pedido
+    remove: (id: number) => request<void>(`${path}/${id}`, { method: "DELETE", keepalive: true }),
   };
 }
 

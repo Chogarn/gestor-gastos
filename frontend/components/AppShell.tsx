@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { User, api, isUnauthorized } from "@/lib/api";
 import { UserProvider } from "@/lib/user-context";
 import { VIEWS } from "@/lib/views";
+import { FeedbackProvider } from "./Feedback";
+import { Loading, Skeleton } from "./Skeleton";
 import ThemeToggle from "./ThemeToggle";
 import UserMenu from "./UserMenu";
 
@@ -43,11 +45,21 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   if (error) return <p className="p-6 text-sm text-red-600">{error}</p>;
-  if (!user) return <p className="p-6 text-sm text-zinc-500">Cargando…</p>;
+  if (!user) {
+    // Mientras se comprueba la sesión: la cabecera vacía y un bloque donde irá la página
+    return (
+      <Loading>
+        <div className="h-[6.5rem] border-b border-zinc-200 bg-background sm:h-[3.75rem] dark:border-zinc-800" />
+        <div className="mx-auto w-full max-w-6xl px-6 pt-6">
+          <Skeleton className="h-48 rounded-xl" />
+        </div>
+      </Loading>
+    );
+  }
 
   return (
     <UserProvider value={{ user, setUser }}>
-      <header className="border-b border-zinc-200 dark:border-zinc-800">
+      <header className="border-b border-zinc-200 bg-background dark:border-zinc-800">
         {/* Grid de 3 columnas (logo / nav / cuenta) en vez de `justify-between`, para que
             la navegación quede centrada de verdad — con `justify-between` el hijo del
             medio no cae en el centro real si el logo y los controles de la derecha no
@@ -97,7 +109,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      {children}
+      <FeedbackProvider>{children}</FeedbackProvider>
     </UserProvider>
   );
 }

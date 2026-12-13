@@ -5,11 +5,15 @@ import { useEffect, useState } from "react";
 import { Account, ApiError, SavingsGoal, Transfer, api, isUnauthorized } from "@/lib/api";
 import { ACCOUNT_KIND_LABELS } from "@/lib/accounts";
 import { formatDayHeader } from "@/lib/transactions";
+import { heroBand, heroLabel } from "@/lib/styles";
 import { useFormatMoney } from "@/lib/user-context";
 import AccountModal from "./AccountModal";
 import GoalsSection from "./GoalsSection";
 import { PencilIcon, TrashIcon } from "./icons";
+import Money from "./Money";
+import { Loading, Skeleton } from "./Skeleton";
 import TransferModal from "./TransferModal";
+import { useConfirm, useToast } from "./Feedback";
 
 const primaryButton =
   "rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50";
@@ -25,6 +29,8 @@ const deleteButton = "rounded-md p-1.5 text-red-600 hover:bg-zinc-100 dark:hover
  * suman para el total.
  */
 export default function AccountsView() {
+  const confirm = useConfirm();
+  const toast = useToast();
   const router = useRouter();
   const formatMoney = useFormatMoney();
   const [accounts, setAccounts] = useState<Account[] | null>(null);
@@ -60,7 +66,7 @@ export default function AccountsView() {
   }, [router, version]);
 
   async function removeAccount(account: Account) {
-    if (!confirm(`¿Borrar la cuenta "${account.name}"?`)) return;
+    if (!(await confirm({ title: `¿Borrar la cuenta "${account.name}"?` }))) return;
     try {
       await api.accounts.remove(account.id);
     } catch (err) {
@@ -71,10 +77,11 @@ export default function AccountsView() {
     }
     setError("");
     reload();
+    toast({ message: `Cuenta "${account.name}" borrada` });
   }
 
   async function removeTransfer(transfer: Transfer) {
-    if (!confirm(`¿Borrar la transferencia "${transfer.description}"?`)) return;
+    if (!(await confirm({ title: `¿Borrar la transferencia "${transfer.description}"?` }))) return;
     try {
       await api.transfers.remove(transfer.id);
     } catch (err) {
@@ -84,6 +91,7 @@ export default function AccountsView() {
     }
     setError("");
     reload();
+    toast({ message: "Transferencia borrada" });
   }
 
   if (!accounts) {
@@ -94,7 +102,14 @@ export default function AccountsView() {
             {error}
           </p>
         ) : (
-          <p className="text-sm text-zinc-500">Cargando…</p>
+          // Misma forma que la página: saldo total arriba y una tarjeta por cuenta
+          <Loading className="space-y-6">
+            <Skeleton className="h-44 rounded-xl" />
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Skeleton className="h-32 rounded-xl" />
+              <Skeleton className="h-32 rounded-xl" />
+            </div>
+          </Loading>
         )}
       </main>
     );
@@ -114,16 +129,14 @@ export default function AccountsView() {
         </p>
       )}
 
-      <section className="rounded-xl border border-zinc-200 p-6 text-center dark:border-zinc-800">
-        <p className="text-sm text-zinc-500">Saldo total</p>
-        <p
-          className={`text-4xl font-semibold tabular-nums ${
-            total < 0 ? "text-red-600" : "text-emerald-600"
-          }`}
-        >
-          {formatMoney(total)}
-        </p>
-        <div className="mt-5 flex flex-wrap justify-center gap-2">
+      <section className="overflow-hidden rounded-xl border border-zinc-200/80 bg-background p-6 text-center shadow-sm dark:border-zinc-800">
+        <div className={heroBand(total < 0)}>
+          <p className={heroLabel}>Saldo total</p>
+          <p className="mt-1 text-4xl font-semibold">
+            <Money value={total} />
+          </p>
+        </div>
+        <div className="flex flex-wrap justify-center gap-2">
           <button onClick={() => setEditingAccount("new")} className={primaryButton}>
             + Nueva cuenta
           </button>
@@ -144,7 +157,7 @@ export default function AccountsView() {
           return (
             <li
               key={a.id}
-              className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800"
+              className="rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -171,11 +184,9 @@ export default function AccountsView() {
                 </div>
               </div>
               <p
-                className={`mt-3 text-2xl font-semibold tabular-nums ${
-                  balance < 0 ? "text-red-600" : ""
-                }`}
+                className={`mt-3 text-2xl font-semibold ${balance < 0 ? "text-red-600" : ""}`}
               >
-                {formatMoney(balance)}
+                <Money value={balance} />
               </p>
               <p className="mt-1 text-xs text-zinc-500 tabular-nums">
                 Saldo inicial: {formatMoney(a.initial_balance)}
@@ -185,7 +196,7 @@ export default function AccountsView() {
         })}
       </ul>
 
-      <section className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+      <section className="rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800">
         <h2 className="mb-1 font-medium">Transferencias</h2>
         <p className="mb-4 text-sm text-zinc-500">
           Plata que pasa de una cuenta a otra. No cuenta como gasto ni como ingreso.

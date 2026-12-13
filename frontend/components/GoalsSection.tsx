@@ -7,6 +7,7 @@ import { useFormatMoney } from "@/lib/user-context";
 import ContributionModal from "./ContributionModal";
 import GoalModal from "./GoalModal";
 import { PencilIcon, TrashIcon } from "./icons";
+import { useConfirm, useToast } from "./Feedback";
 
 type Props = {
   goals: SavingsGoal[];
@@ -40,6 +41,8 @@ export default function GoalsSection({
   onUnauthorized,
   onError,
 }: Props) {
+  const confirm = useConfirm();
+  const toast = useToast();
   const formatMoney = useFormatMoney();
   const [editing, setEditing] = useState<SavingsGoal | "new" | null>(null);
   const [contributing, setContributing] = useState<{
@@ -48,8 +51,8 @@ export default function GoalsSection({
   } | null>(null);
 
   async function remove(goal: SavingsGoal) {
-    const extra = goal.account_id ? "" : " Se borran también sus aportes.";
-    if (!confirm(`¿Borrar la meta "${goal.name}"?${extra}`)) return;
+    const message = goal.account_id ? undefined : "Se borran también sus aportes.";
+    if (!(await confirm({ title: `¿Borrar la meta "${goal.name}"?`, message }))) return;
     try {
       await api.goals.remove(goal.id);
     } catch (err) {
@@ -58,10 +61,11 @@ export default function GoalsSection({
       return;
     }
     onChanged();
+    toast({ message: `Meta "${goal.name}" borrada` });
   }
 
   return (
-    <section className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+    <section className="rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="mb-1 font-medium">Metas de ahorro</h2>

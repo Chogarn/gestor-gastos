@@ -7,6 +7,7 @@ import { describeEnd, describeSchedule, toRecurringInput } from "@/lib/recurrenc
 import { useFormatMoney } from "@/lib/user-context";
 import { View, VIEWS } from "@/lib/views";
 import RecurringModal from "./RecurringModal";
+import { useConfirm, useToast } from "./Feedback";
 
 const primaryButton =
   "rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700";
@@ -20,6 +21,8 @@ type Props = { view: View; onUnauthorized: () => void };
  * ingresos, sola) — un mismo componente con distinto `view` para cada una.
  */
 export default function RecurringSection({ view, onUnauthorized }: Props) {
+  const confirm = useConfirm();
+  const toast = useToast();
   const config = VIEWS[view];
   const formatMoney = useFormatMoney();
 
@@ -64,9 +67,11 @@ export default function RecurringSection({ view, onUnauthorized }: Props) {
   }
 
   async function remove(item: RecurringTransaction) {
-    if (!confirm(`¿Borrar "${item.description}"? Los movimientos que ya generó no se borran.`)) {
-      return;
-    }
+    const ok = await confirm({
+      title: `¿Borrar "${item.description}"?`,
+      message: "Los movimientos que ya generó no se borran.",
+    });
+    if (!ok) return;
     try {
       await api.recurring.remove(item.id);
     } catch (err) {
@@ -76,10 +81,11 @@ export default function RecurringSection({ view, onUnauthorized }: Props) {
     }
     if (editing?.id === item.id) setEditing(null);
     reload();
+    toast({ message: `"${item.description}" borrado` });
   }
 
   return (
-    <section className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+    <section className="rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800">
       <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
         <button onClick={() => setAddOpen(true)} className={primaryButton}>
           + {config.newTitle} recurrente

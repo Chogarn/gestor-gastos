@@ -6,6 +6,8 @@ import { parseLocalDate } from "@/lib/dates";
 import { useFormatMoney } from "@/lib/user-context";
 import { PencilIcon, TrashIcon } from "./icons";
 import InstallmentModal from "./InstallmentModal";
+import { ListSkeleton } from "./Skeleton";
+import { useConfirm, useToast } from "./Feedback";
 
 const primaryButton =
   "rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700";
@@ -29,6 +31,8 @@ type Props = {
  * (como `RecurringSection`, trae sus propios datos al montarse).
  */
 export default function InstallmentSection({ categories, onChanged, onUnauthorized }: Props) {
+  const confirm = useConfirm();
+  const toast = useToast();
   const formatMoney = useFormatMoney();
   const [plans, setPlans] = useState<InstallmentPlan[] | null>(null);
   const [editing, setEditing] = useState<InstallmentPlan | null>(null);
@@ -65,7 +69,7 @@ export default function InstallmentSection({ categories, onChanged, onUnauthoriz
       plan.generated > 0
         ? ` y sus ${plan.generated} ${plan.generated === 1 ? "cuota ya cargada" : "cuotas ya cargadas"}`
         : "";
-    if (!confirm(`¿Borrar la compra "${plan.description}"${loaded}?`)) return;
+    if (!(await confirm({ title: `¿Borrar la compra "${plan.description}"${loaded}?` }))) return;
     try {
       await api.installments.remove(plan.id);
     } catch (err) {
@@ -74,12 +78,13 @@ export default function InstallmentSection({ categories, onChanged, onUnauthoriz
       return;
     }
     changed();
+    toast({ message: "Compra en cuotas borrada" });
   }
 
   const pendingTotal = (plans ?? []).reduce((sum, p) => sum + Number(p.pending_amount), 0);
 
   return (
-    <section className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+    <section className="rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-zinc-500">
           {pendingTotal > 0 && (
@@ -104,7 +109,7 @@ export default function InstallmentSection({ categories, onChanged, onUnauthoriz
       )}
 
       {plans === null ? (
-        !error && <p className="py-6 text-center text-sm text-zinc-500">Cargando…</p>
+        !error && <ListSkeleton />
       ) : plans.length === 0 ? (
         <p className="py-6 text-center text-sm text-zinc-500">
           Todavía no hay compras en cuotas. También puedes cargarlas desde &quot;+ Nuevo gasto&quot;,

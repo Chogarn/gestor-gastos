@@ -6,8 +6,9 @@ import { ApiError, Profile, api, isUnauthorized } from "@/lib/api";
 import { CURRENCIES } from "@/lib/currencies";
 import { useUser } from "@/lib/user-context";
 import PasswordInput from "./PasswordInput";
+import { Loading, Skeleton } from "./Skeleton";
 
-const card = "rounded-xl border border-zinc-200 p-5 dark:border-zinc-800";
+const card = "rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800";
 const inputClass =
   "w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700";
 const primaryButton =
@@ -43,7 +44,14 @@ export default function ProfileView() {
   }
 
   if (loadError) return <p className="p-6 text-sm text-red-600">{loadError}</p>;
-  if (!profile) return <p className="p-6 text-sm text-zinc-500">Cargando…</p>;
+  if (!profile) {
+    return (
+      <Loading className="mx-auto w-full max-w-2xl space-y-6 p-6">
+        <Skeleton className="h-40 rounded-xl" />
+        <Skeleton className="h-56 rounded-xl" />
+      </Loading>
+    );
+  }
 
   const displayName = profile.name || profile.email;
 

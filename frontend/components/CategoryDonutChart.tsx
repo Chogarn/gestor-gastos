@@ -61,7 +61,7 @@ export default function CategoryDonutChart({
 
   if (rows.length === 0 || total <= 0) {
     return (
-      <section className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+      <section className="rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800">
         <p className="py-8 text-center text-sm text-zinc-500">{emptyText}</p>
       </section>
     );
@@ -118,7 +118,7 @@ export default function CategoryDonutChart({
   });
 
   return (
-    <section className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+    <section className="rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800">
       {/* En pantallas estrechas la leyenda va debajo, a todo el ancho, para que no
           se corten los nombres de categoría. Centrado con un ancho máximo para que no
           quede estirado en tarjetas anchas (la tarjeta ocupa el mismo ancho que el

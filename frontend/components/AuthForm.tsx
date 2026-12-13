@@ -75,7 +75,7 @@ export default function AuthForm({ mode }: Props) {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-3 rounded-xl border border-zinc-200 p-5 dark:border-zinc-800"
+        className="space-y-3 rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800"
       >
         <label className="block text-sm">
           Email

@@ -6,6 +6,8 @@ import { parseLocalDate, todayISO } from "@/lib/dates";
 import { useFormatMoney } from "@/lib/user-context";
 import { TrashIcon } from "./icons";
 import Modal from "./Modal";
+import { ListSkeleton } from "./Skeleton";
+import { useConfirm, useToast } from "./Feedback";
 
 type Props = {
   goal: SavingsGoal;
@@ -32,6 +34,8 @@ export default function ContributionModal({
   onChanged,
   onUnauthorized,
 }: Props) {
+  const confirm = useConfirm();
+  const toast = useToast();
   const formatMoney = useFormatMoney();
   const [history, setHistory] = useState<GoalContribution[] | null>(null);
   const [saved, setSaved] = useState(goal.saved);
@@ -82,7 +86,9 @@ export default function ContributionModal({
 
   async function remove(row: GoalContribution) {
     const what = Number(row.amount) < 0 ? "el retiro" : "el aporte";
-    if (!confirm(`¿Borrar ${what} de ${formatMoney(Math.abs(Number(row.amount)))}?`)) return;
+    if (!(await confirm({ title: `¿Borrar ${what} de ${formatMoney(Math.abs(Number(row.amount)))}?` }))) {
+      return;
+    }
     try {
       const updated = await api.goals.removeContribution(goal.id, row.id);
       setSaved(updated.saved);
@@ -95,6 +101,7 @@ export default function ContributionModal({
     setError("");
     setVersion((v) => v + 1);
     onChanged();
+    toast({ message: Number(row.amount) < 0 ? "Retiro borrado" : "Aporte borrado" });
   }
 
   return (
@@ -155,7 +162,7 @@ export default function ContributionModal({
       <div className="mt-5 border-t border-zinc-200 pt-4 dark:border-zinc-800">
         <h3 className="mb-2 text-sm text-zinc-500">Historial</h3>
         {history === null ? (
-          <p className="text-sm text-zinc-500">Cargando…</p>
+          <ListSkeleton rows={2} />
         ) : history.length === 0 ? (
           <p className="text-sm text-zinc-500">Todavía no hay aportes.</p>
         ) : (

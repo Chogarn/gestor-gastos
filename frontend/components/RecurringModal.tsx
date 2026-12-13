@@ -5,6 +5,7 @@ import { useAccounts } from "@/lib/accounts";
 import { View, VIEWS } from "@/lib/views";
 import Modal from "./Modal";
 import RecurringForm from "./RecurringForm";
+import { FormSkeleton } from "./Skeleton";
 
 type Props = {
   view: View;
@@ -42,7 +43,7 @@ export default function RecurringModal({
   return (
     <Modal title={`${editing ? config.editTitle : config.newTitle} recurrente`} onClose={onClose}>
       {accounts === null ? (
-        <p className="text-sm text-zinc-500">Cargando…</p>
+        <FormSkeleton fields={6} />
       ) : (
         <RecurringForm
           noun={config.noun}

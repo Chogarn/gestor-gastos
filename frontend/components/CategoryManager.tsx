@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ApiError, Category, Kind, api, isUnauthorized } from "@/lib/api";
+import { useConfirm, useToast } from "./Feedback";
 
 type Props = {
   kind: Kind;
@@ -28,6 +29,8 @@ export default function CategoryManager({
   onDeleted,
   onUnauthorized,
 }: Props) {
+  const confirm = useConfirm();
+  const toast = useToast();
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   // Categoría que se está renombrando (una a la vez) y el texto del campo.
@@ -76,12 +79,13 @@ export default function CategoryManager({
   }
 
   async function remove(category: Category) {
-    if (!confirm(`¿Borrar la categoría "${category.name}"?`)) return;
+    if (!(await confirm({ title: `¿Borrar la categoría "${category.name}"?` }))) return;
     setError("");
     try {
       await api.deleteCategory(category.id);
       onDeleted(category.id);
       onChange();
+      toast({ message: `Categoría "${category.name}" borrada` });
     } catch (err) {
       report(err, "No se pudo borrar");
     }

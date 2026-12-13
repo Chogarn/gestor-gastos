@@ -1,28 +1,57 @@
 @import "tailwindcss";
 
-/* La app se ve siempre en modo claro. El modo oscuro está implementado pero desactivado
-   a propósito: no sigue el tema del sistema. Para activarlo (p. ej. con un interruptor)
-   basta con añadir la clase `dark` al elemento <html>. */
+/* El modo oscuro va por clase, no por `prefers-color-scheme`: lo activa la clase `dark`
+   en <html>, que pone el script de app/layout.tsx (preferencia guardada o la del sistema)
+   y cambia ThemeToggle. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  /* Superficies: tarjetas, diálogos, menús y la cabecera */
   --background: #ffffff;
   --foreground: #171717;
+  /* Fondo de las páginas con sesión: un gris apenas más oscuro que las tarjetas, para que
+     se despeguen (con una sombra leve) en vez de ser blanco sobre blanco */
+  --page: #f4f4f5;
   /* Hace que los controles nativos (desplegables, calendario) sean claros */
   color-scheme: light;
 }
 
 .dark {
-  --background: #0a0a0a;
+  /* En oscuro la tarjeta es un poco más clara que el fondo (la sombra casi no se ve); los
+     recuadros internos (`dark:bg-zinc-900`) se siguen distinguiendo de la tarjeta */
+  --background: #111113;
   --foreground: #ededed;
+  --page: #09090b;
   color-scheme: dark;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-page: var(--page);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+/* Entradas cortas de avisos y diálogos (`motion-safe:animate-toast-in`/`-dialog-in`: con
+   "reducir movimiento" del sistema aparecen sin animación) */
+@theme {
+  --animate-toast-in: toast-in 0.2s ease-out;
+  --animate-dialog-in: dialog-in 0.15s ease-out;
+
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem);
+    }
+  }
+
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
 }
 
 body {

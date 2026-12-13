@@ -147,7 +147,7 @@ export default function EvolutionChart({
   const hitWidth = Math.min(28, innerWidth / Math.max(periods.length, 1));
 
   return (
-    <section className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+    <section className="rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800">
       <div className="mb-4 flex flex-wrap items-center justify-end gap-4 text-sm">
         {series === "both" && (
           <>

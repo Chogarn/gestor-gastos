@@ -20,6 +20,7 @@ import {
   projectionWindowStart,
 } from "@/lib/projection";
 import { addMonths, currentMonth, formatMonth, todayISO } from "@/lib/dates";
+import { heroBand, heroLabel } from "@/lib/styles";
 import { useFormatMoney } from "@/lib/user-context";
 import { VIEWS, View } from "@/lib/views";
 import { DollarIcon, ListIcon, TrendIcon } from "./icons";
@@ -27,6 +28,7 @@ import MonthDelta from "./MonthDelta";
 import MonthPicker from "./MonthPicker";
 import { TabList, TabPanel } from "./Tabs";
 import EvolutionChart, { DEFAULT_PERIODS } from "./EvolutionChart";
+import Money from "./Money";
 import QuickAddFab from "./QuickAddFab";
 import TransactionModal from "./TransactionModal";
 import RecentMovements, { RecentMovement } from "./RecentMovements";
@@ -194,17 +196,20 @@ export default function Dashboard() {
         <header className="mb-4 flex justify-end">
           <MonthPicker value={month} onChange={setMonth} />
         </header>
-        <section className="rounded-xl border border-zinc-200 p-6 dark:border-zinc-800">
-          <div className="text-center">
-            <p className="text-sm text-zinc-500 first-letter:uppercase">
+        <section className="overflow-hidden rounded-xl border border-zinc-200/80 bg-background p-6 shadow-sm dark:border-zinc-800">
+          <div className={heroBand(balance < 0)}>
+            <p className={`${heroLabel} first-letter:uppercase`}>
               Balance de {formatMonth(month, { withYear: month.slice(0, 4) !== currentMonth().slice(0, 4) })}
             </p>
-            <p
-              className={`text-4xl font-semibold tabular-nums ${
-                balance < 0 ? "text-red-600" : "text-emerald-600"
-              }`}
-            >
-              {formatMoney(balance)}
+            <p className="mt-1 text-4xl font-semibold">
+              {summary ? (
+                <Money value={balance} />
+              ) : (
+                // Primera carga: un bloque que late en vez de un "0,00" que después cambia
+                <span role="status" className="mx-auto block h-10 w-48 rounded-md bg-white/20 motion-safe:animate-pulse">
+                  <span className="sr-only">Cargando…</span>
+                </span>
+              )}
             </p>
           </div>
 
@@ -230,11 +235,13 @@ export default function Dashboard() {
                   )}
                 </dd>
               </div>
+              {/* Solo en pantallas grandes: en el celular el alta rápida es el botón
+                  flotante (QuickAddFab), igual que en Gastos/Ingresos */}
               <button
                 onClick={() => openQuickAdd("expenses")}
                 aria-label="Añadir gasto"
                 title="Añadir gasto"
-                className="mx-auto mt-2 flex size-6 items-center justify-center rounded-full border border-rose-300 text-rose-600 hover:bg-rose-100 dark:border-rose-800 dark:hover:bg-rose-950/40"
+                className="mx-auto mt-2 hidden size-6 items-center justify-center rounded-full border border-rose-300 text-rose-600 hover:bg-rose-100 dark:border-rose-800 dark:hover:bg-rose-950/40 sm:flex"
               >
                 <span aria-hidden="true" className="text-base leading-none">
                   −
@@ -266,7 +273,7 @@ export default function Dashboard() {
                 onClick={() => openQuickAdd("incomes")}
                 aria-label="Añadir ingreso"
                 title="Añadir ingreso"
-                className="mx-auto mt-2 flex size-6 items-center justify-center rounded-full border border-emerald-300 text-emerald-600 hover:bg-emerald-100 dark:border-emerald-800 dark:hover:bg-emerald-950/40"
+                className="mx-auto mt-2 hidden size-6 items-center justify-center rounded-full border border-emerald-300 text-emerald-600 hover:bg-emerald-100 dark:border-emerald-800 dark:hover:bg-emerald-950/40 sm:flex"
               >
                 <span aria-hidden="true" className="text-base leading-none">
                   +

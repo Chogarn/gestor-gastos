@@ -10,8 +10,10 @@ import {
 } from "@/lib/api";
 import { useAccounts } from "@/lib/accounts";
 import { VIEWS, View } from "@/lib/views";
+import { useToast } from "./Feedback";
 import Modal from "./Modal";
 import TransactionForm from "./TransactionForm";
+import { FormSkeleton } from "./Skeleton";
 
 type Props = {
   view: View;
@@ -37,16 +39,21 @@ export default function TransactionModal({
   const config = VIEWS[view];
   const resource = api[view];
   const accounts = useAccounts();
+  const toast = useToast();
+  const noun = config.noun.charAt(0).toUpperCase() + config.noun.slice(1);
 
   async function save(data: TransactionInput) {
-    await run(() => (editing ? resource.update(editing.id, data) : resource.create(data)));
+    await run(
+      () => (editing ? resource.update(editing.id, data) : resource.create(data)),
+      editing ? `${noun} guardado` : `${noun} agregado`,
+    );
   }
 
   async function saveInstallments(data: InstallmentPlanInput) {
-    await run(() => api.installments.create(data));
+    await run(() => api.installments.create(data), "Compra en cuotas agregada");
   }
 
-  async function run(action: () => Promise<unknown>) {
+  async function run(action: () => Promise<unknown>, done: string) {
     try {
       await action();
     } catch (err) {
@@ -57,12 +64,13 @@ export default function TransactionModal({
     }
     onSaved();
     onClose();
+    toast({ message: done });
   }
 
   return (
     <Modal title={editing ? config.editTitle : config.newTitle} onClose={onClose}>
       {accounts === null ? (
-        <p className="text-sm text-zinc-500">Cargando…</p>
+        <FormSkeleton fields={5} />
       ) : (
         <TransactionForm
           noun={config.noun}
