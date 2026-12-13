@@ -6,8 +6,10 @@ import { parseLocalDate } from "@/lib/dates";
 import { useFormatMoney } from "@/lib/user-context";
 import ContributionModal from "./ContributionModal";
 import GoalModal from "./GoalModal";
-import { PencilIcon, TrashIcon } from "./icons";
+import { PencilIcon, TargetIcon, TrashIcon } from "./icons";
 import { useConfirm, useToast } from "./Feedback";
+import ProgressRing from "./ProgressRing";
+import EmptyState from "./EmptyState";
 
 type Props = {
   goals: SavingsGoal[];
@@ -79,7 +81,11 @@ export default function GoalsSection({
       </div>
 
       {goals.length === 0 ? (
-        <p className="py-6 text-center text-sm text-zinc-500">Todavía no hay metas.</p>
+        <EmptyState
+          icon={<TargetIcon />}
+          title="Todavía no hay metas"
+          description="Ponle nombre y monto a lo que quieres juntar (vacaciones, un fondo de emergencia) y sigue cuánto te falta."
+        />
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
           {goals.map((goal) => {
@@ -120,30 +126,29 @@ export default function GoalsSection({
                   </div>
                 </div>
 
-                <p className="mt-3 text-sm tabular-nums">
-                  <span className="text-lg font-semibold">{formatMoney(saved)}</span>{" "}
-                  <span className="text-zinc-500">de {formatMoney(goal.target_amount)}</span>
-                </p>
-                <div
-                  role="progressbar"
-                  aria-label={`Progreso de ${goal.name}`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={goal.progress}
-                  className="mt-2 h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"
-                >
-                  <div
-                    className="h-full rounded-full bg-emerald-500"
-                    style={{ width: `${goal.progress}%` }}
+                <div className="mt-3 flex items-center gap-4">
+                  <ProgressRing
+                    value={goal.progress}
+                    label={`Progreso de ${goal.name}`}
+                    colorClass={goal.overdue && !goal.completed ? "stroke-amber-500" : "stroke-emerald-500"}
                   />
+                  <div className="min-w-0 text-sm tabular-nums">
+                    <p>
+                      <span className="text-lg font-semibold">{formatMoney(saved)}</span>{" "}
+                      <span className="text-zinc-500">de {formatMoney(goal.target_amount)}</span>
+                    </p>
+                    {!goal.completed && (
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                        Faltan {formatMoney(goal.remaining)}
+                      </p>
+                    )}
+                    {goal.monthly_needed && (
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                        Ahorra {formatMoney(goal.monthly_needed)} por mes para llegar
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <p className="mt-1.5 text-xs text-zinc-500 tabular-nums dark:text-zinc-400">
-                  {goal.progress}%
-                  {!goal.completed && <> · faltan {formatMoney(goal.remaining)}</>}
-                  {goal.monthly_needed && (
-                    <> · ahorra {formatMoney(goal.monthly_needed)} por mes para llegar</>
-                  )}
-                </p>
 
                 {goal.account_id ? (
                   <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">

@@ -1,5 +1,10 @@
+"use client";
+
+import { useId, useState } from "react";
 import { Granularity, PeriodTotals } from "@/lib/api";
 import { useFormatMoney } from "@/lib/user-context";
+import EmptyState from "./EmptyState";
+import { TrendIcon } from "./icons";
 
 type Props = {
   /** Granularidad elegida: resalta el botón correspondiente al instante */
@@ -95,6 +100,14 @@ function smoothPath(points: [number, number][]): string {
   return d;
 }
 
+/** La curva cerrada contra la base del gráfico, para rellenar el área de abajo */
+function areaPath(points: [number, number][], baseline: number): string {
+  if (points.length < 2) return "";
+  const first = points[0][0];
+  const last = points[points.length - 1][0];
+  return `${smoothPath(points)} L ${last} ${baseline} L ${first} ${baseline} Z`;
+}
+
 /** Evolución de ingresos y/o gastos en el tiempo, con selector de día/semana/mes/año. Una
  * sola curva (Gastos o Ingresos) en `/expenses`/`/incomes`, las dos juntas en el Resumen. */
 export default function EvolutionChart({
@@ -108,6 +121,12 @@ export default function EvolutionChart({
   monthHint = "Pulsa un mes para verlo en el resumen.",
 }: Props) {
   const formatMoney = useFormatMoney();
+  // Punto bajo el mouse (o el último tocado en el celular), para el tooltip y la guía
+  // vertical. Es estado solo de interfaz: no afecta a los datos ni a qué se pide, así que
+  // sigue siendo seguro que `TabPanel` desmonte el gráfico (se pierde y listo).
+  const [hovered, setHovered] = useState<number | null>(null);
+  // Ids de los degradés: únicos por gráfico (puede haber dos en la misma página)
+  const gradId = useId().replace(/[^a-zA-Z0-9]/g, "");
   const showIncome = series !== "expense";
   const showExpense = series !== "income";
   const hasData = periods.some(
@@ -145,6 +164,35 @@ export default function EvolutionChart({
         ),
   );
   const hitWidth = Math.min(28, innerWidth / Math.max(periods.length, 1));
+  const baseline = HEIGHT - PAD_BOTTOM;
+  const hoveredPeriod = hovered !== null ? periods[hovered] : undefined;
+  // El tooltip no tiene que tapar los puntos: si están en la mitad de arriba va debajo del
+  // más bajo, y si no, encima del más alto (en % del alto del gráfico)
+  let tooltipY: React.CSSProperties = {};
+  if (hoveredPeriod) {
+    const ys = [
+      ...(showIncome ? [y(Number(hoveredPeriod.income_total))] : []),
+      ...(showExpense ? [y(Number(hoveredPeriod.expense_total))] : []),
+    ];
+    const highest = Math.min(...ys);
+    const lowest = Math.max(...ys);
+    tooltipY =
+      highest < HEIGHT / 2
+        ? { top: `calc(${(lowest / HEIGHT) * 100}% + 10px)` }
+        : { bottom: `calc(${100 - (highest / HEIGHT) * 100}% + 10px)` };
+  }
+
+  // En el celular el dedo "sale" del punto apenas lo suelta: el tooltip se queda hasta tocar
+  // otro punto. Con mouse se va al salir.
+  const hoverProps = (i: number) => ({
+    onPointerEnter: () => setHovered(i),
+    onPointerDown: () => setHovered(i),
+    onPointerLeave: (e: React.PointerEvent) => {
+      if (e.pointerType !== "touch") setHovered(null);
+    },
+    onFocus: () => setHovered(i),
+    onBlur: () => setHovered(null),
+  });
 
   return (
     <section className="rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800">
@@ -180,112 +228,187 @@ export default function EvolutionChart({
       </div>
 
       {!hasData ? (
-        <p className="py-10 text-center text-sm text-zinc-500">
-          Aún no hay movimientos en este periodo.
-        </p>
+        <EmptyState icon={<TrendIcon />} title="Aún no hay movimientos en este periodo" />
       ) : (
         <>
           <p className="mb-2 text-xs text-zinc-500">
             {chartGranularity === "month" ? monthHint : `Máximo del periodo: ${formatMoney(max)}.`}
           </p>
-          <svg
-            viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-            className="w-full"
-            role="img"
-            aria-label={
-              series === "both"
-                ? "Evolución de ingresos y gastos"
-                : series === "income"
-                  ? "Evolución de ingresos"
-                  : "Evolución de gastos"
-            }
-          >
-            {showIncome && (
-              <path
-                d={smoothPath(incomePoints)}
-                fill="none"
-                className="stroke-emerald-500"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-            )}
-            {showExpense && (
-              <path
-                d={smoothPath(expensePoints)}
-                fill="none"
-                className="stroke-rose-500"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-            )}
-            {periods.map((p, i) => {
-              const showLabel = labelIndices.has(i);
-              const isSelected = chartGranularity === "month" && p.period === selectedMonth;
-              const title =
+          <div className="relative">
+            <svg
+              viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+              className="w-full"
+              role="img"
+              aria-label={
                 series === "both"
-                  ? `${formatTitle(p.period, chartGranularity)}: ingresos ${formatMoney(p.income_total)}, gastos ${formatMoney(p.expense_total)}, balance ${formatMoney(p.balance)}`
-                  : `${formatTitle(p.period, chartGranularity)}: ${formatMoney(
-                      series === "income" ? p.income_total : p.expense_total,
-                    )}`;
-              return (
-                <g key={p.period}>
+                  ? "Evolución de ingresos y gastos"
+                  : series === "income"
+                    ? "Evolución de ingresos"
+                    : "Evolución de gastos"
+              }
+            >
+              <defs>
+                {/* Relleno bajo cada curva: el color de la línea, desvaneciéndose hacia abajo */}
+                {(["emerald", "rose"] as const).map((c) => (
+                  <linearGradient key={c} id={`${gradId}-${c}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" style={{ stopColor: `var(--color-${c}-500)`, stopOpacity: 0.22 }} />
+                    <stop offset="100%" style={{ stopColor: `var(--color-${c}-500)`, stopOpacity: 0 }} />
+                  </linearGradient>
+                ))}
+              </defs>
+              {/* Líneas guía tenues a la mitad y en el máximo, y la base */}
+              {[PAD_TOP, (PAD_TOP + baseline) / 2, baseline].map((gy) => (
+                <line
+                  key={gy}
+                  x1={PAD_X}
+                  x2={WIDTH - PAD_X}
+                  y1={gy}
+                  y2={gy}
+                  className="stroke-zinc-200 dark:stroke-zinc-800"
+                  strokeDasharray={gy === baseline ? undefined : "3 4"}
+                />
+              ))}
+              {showIncome && <path d={areaPath(incomePoints, baseline)} fill={`url(#${gradId}-emerald)`} />}
+              {showExpense && <path d={areaPath(expensePoints, baseline)} fill={`url(#${gradId}-rose)`} />}
+              {hovered !== null && (
+                <line
+                  x1={x(hovered)}
+                  x2={x(hovered)}
+                  y1={PAD_TOP}
+                  y2={baseline}
+                  className="stroke-zinc-400 dark:stroke-zinc-600"
+                  strokeDasharray="2 3"
+                />
+              )}
+              {showIncome && (
+                <path
+                  d={smoothPath(incomePoints)}
+                  fill="none"
+                  className="stroke-emerald-500"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                />
+              )}
+              {showExpense && (
+                <path
+                  d={smoothPath(expensePoints)}
+                  fill="none"
+                  className="stroke-rose-500"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                />
+              )}
+              {periods.map((p, i) => {
+                const showLabel = labelIndices.has(i);
+                const isSelected = chartGranularity === "month" && p.period === selectedMonth;
+                const title =
+                  series === "both"
+                    ? `${formatTitle(p.period, chartGranularity)}: ingresos ${formatMoney(p.income_total)}, gastos ${formatMoney(p.expense_total)}, balance ${formatMoney(p.balance)}`
+                    : `${formatTitle(p.period, chartGranularity)}: ${formatMoney(
+                        series === "income" ? p.income_total : p.expense_total,
+                      )}`;
+                return (
+                  <g key={p.period}>
+                    {showIncome && (
+                      <circle cx={x(i)} cy={y(Number(p.income_total))} r={isSelected || hovered === i ? 4.5 : 2.5} className="fill-emerald-500 stroke-background" strokeWidth={hovered === i ? 2 : 0} />
+                    )}
+                    {showExpense && (
+                      <circle cx={x(i)} cy={y(Number(p.expense_total))} r={isSelected || hovered === i ? 4.5 : 2.5} className="fill-rose-500 stroke-background" strokeWidth={hovered === i ? 2 : 0} />
+                    )}
+                    {chartGranularity === "month" ? (
+                      <rect
+                        x={x(i) - hitWidth / 2}
+                        y={0}
+                        width={hitWidth}
+                        height={HEIGHT - PAD_BOTTOM}
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={isSelected}
+                        aria-label={title}
+                        {...hoverProps(i)}
+                        onClick={() => onSelectMonth(p.period)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            onSelectMonth(p.period);
+                          }
+                        }}
+                        className={`cursor-pointer outline-none ${
+                          isSelected ? "fill-emerald-500/10" : "fill-transparent hover:fill-zinc-500/5"
+                        } focus-visible:fill-emerald-500/15`}
+                      />
+                    ) : (
+                      <rect
+                        x={x(i) - hitWidth / 2}
+                        y={0}
+                        width={hitWidth}
+                        height={HEIGHT - PAD_BOTTOM}
+                        fill="transparent"
+                        {...hoverProps(i)}
+                      />
+                    )}
+                    {showLabel && (
+                      <text
+                        x={x(i)}
+                        y={HEIGHT - 8}
+                        // Los extremos anclan hacia adentro para no salirse del gráfico
+                        textAnchor={i === 0 ? "start" : i === periods.length - 1 ? "end" : "middle"}
+                        className={`fill-zinc-500 text-[10px] ${
+                          isSelected ? "fill-zinc-900 font-semibold dark:fill-zinc-100" : ""
+                        }`}
+                      >
+                        {formatLabel(p.period, chartGranularity)}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+            </svg>
+            {hoveredPeriod && hovered !== null && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute z-10 min-w-36 rounded-lg border border-zinc-200 bg-background px-3 py-2 text-xs shadow-lg dark:border-zinc-800"
+                style={{
+                  ...tooltipY,
+                  left: `${(x(hovered) / WIDTH) * 100}%`,
+                  // Pegado al punto, pero sin salirse por los costados
+                  transform: `translateX(${
+                    hovered === 0 ? "0" : hovered === periods.length - 1 ? "-100%" : "-50%"
+                  })`,
+                }}
+              >
+                <p className="mb-1 font-medium first-letter:uppercase">
+                  {formatTitle(hoveredPeriod.period, chartGranularity)}
+                </p>
+                <dl className="space-y-0.5 tabular-nums">
                   {showIncome && (
-                    <circle cx={x(i)} cy={y(Number(p.income_total))} r={isSelected ? 4 : 2.5} className="fill-emerald-500" />
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="flex items-center gap-1.5 text-zinc-500">
+                        <span className="size-2 rounded-full bg-emerald-500" /> Ingresos
+                      </dt>
+                      <dd>{formatMoney(hoveredPeriod.income_total)}</dd>
+                    </div>
                   )}
                   {showExpense && (
-                    <circle cx={x(i)} cy={y(Number(p.expense_total))} r={isSelected ? 4 : 2.5} className="fill-rose-500" />
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="flex items-center gap-1.5 text-zinc-500">
+                        <span className="size-2 rounded-full bg-rose-500" /> Gastos
+                      </dt>
+                      <dd>{formatMoney(hoveredPeriod.expense_total)}</dd>
+                    </div>
                   )}
-                  {chartGranularity === "month" ? (
-                    <rect
-                      x={x(i) - hitWidth / 2}
-                      y={0}
-                      width={hitWidth}
-                      height={HEIGHT - PAD_BOTTOM}
-                      role="button"
-                      tabIndex={0}
-                      aria-pressed={isSelected}
-                      aria-label={title}
-                      onClick={() => onSelectMonth(p.period)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          onSelectMonth(p.period);
-                        }
-                      }}
-                      className={`cursor-pointer outline-none ${
-                        isSelected ? "fill-emerald-500/10" : "fill-transparent hover:fill-zinc-500/5"
-                      } focus-visible:fill-emerald-500/15`}
-                    >
-                      <title>{title}</title>
-                    </rect>
-                  ) : (
-                    <rect
-                      x={x(i) - hitWidth / 2}
-                      y={0}
-                      width={hitWidth}
-                      height={HEIGHT - PAD_BOTTOM}
-                      fill="transparent"
-                    >
-                      <title>{title}</title>
-                    </rect>
+                  {series === "both" && (
+                    <div className="flex items-center justify-between gap-3 border-t border-zinc-200 pt-0.5 font-medium dark:border-zinc-800">
+                      <dt>Balance</dt>
+                      <dd className={Number(hoveredPeriod.balance) < 0 ? "text-red-600" : ""}>
+                        {formatMoney(hoveredPeriod.balance)}
+                      </dd>
+                    </div>
                   )}
-                  {showLabel && (
-                    <text
-                      x={x(i)}
-                      y={HEIGHT - 8}
-                      // Los extremos anclan hacia adentro para no salirse del gráfico
-                      textAnchor={i === 0 ? "start" : i === periods.length - 1 ? "end" : "middle"}
-                      className={`fill-zinc-500 text-[10px] ${
-                        isSelected ? "fill-zinc-900 font-semibold dark:fill-zinc-100" : ""
-                      }`}
-                    >
-                      {formatLabel(p.period, chartGranularity)}
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-          </svg>
+                </dl>
+              </div>
+            )}
+          </div>
         </>
       )}
     </section>

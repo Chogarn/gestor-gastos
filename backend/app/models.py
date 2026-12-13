@@ -60,6 +60,9 @@ class Category(db.Model):
     kind = db.Column(db.String(10), nullable=False, default=EXPENSE, server_default=EXPENSE)
     # Tope mensual, solo para categorías de gasto; NULL = sin presupuesto puesto.
     budget = db.Column(db.Numeric(12, 2))
+    # Emoji que acompaña al nombre en las listas y gráficos; NULL = sin ícono. Es solo
+    # decorativo (no es un color: el gráfico de torta asigna los suyos por ranking).
+    icon = db.Column(db.String(16))
 
     expenses = db.relationship("Expense", back_populates="category")
     incomes = db.relationship("Income", back_populates="category")
@@ -72,6 +75,7 @@ class Category(db.Model):
             "name": self.name,
             "kind": self.kind,
             "budget": str(self.budget) if self.budget is not None else None,
+            "icon": self.icon,
         }
 
 
@@ -171,6 +175,7 @@ class Income(db.Model):
             "date": self.date.isoformat(),
             "category_id": self.category_id,
             "category": self.category.name,
+            "category_icon": self.category.icon,
             "recurring_id": self.recurring_id,
             "account_id": self.account_id,
             "account": self.account.name,
@@ -221,6 +226,7 @@ class Expense(db.Model):
             "date": self.date.isoformat(),
             "category_id": self.category_id,
             "category": self.category.name,
+            "category_icon": self.category.icon,
             "recurring_id": self.recurring_id,
             "account_id": self.account_id,
             "account": self.account.name,
@@ -273,6 +279,7 @@ class InstallmentPlan(db.Model):
             "first_date": self.first_date.isoformat(),
             "category_id": self.category_id,
             "category": self.category.name,
+            "category_icon": self.category.icon,
             "account_id": self.account_id,
             "account": self.account.name,
             "generated": generated,
@@ -333,6 +340,7 @@ class RecurringTransaction(db.Model):
             "description": self.description,
             "category_id": self.category_id,
             "category": self.category.name,
+            "category_icon": self.category.icon,
             "frequency": self.frequency,
             "day_of_month": self.day_of_month,
             "day_of_week": self.day_of_week,

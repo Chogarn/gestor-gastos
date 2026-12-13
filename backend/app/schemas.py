@@ -284,6 +284,26 @@ def validate_category(data):
     return {"name": name, "kind": kind}
 
 
+ICON_MAX_LENGTH = 16
+
+
+def validate_icon(data):
+    """Ícono de una categoría: un emoji (hasta 16 caracteres, por los que se arman con
+    varios puntos de código, como banderas o familias), o `null`/vacío para quitarlo.
+    No se aceptan caracteres ASCII: así no termina siendo un segundo nombre ("abc")."""
+    raw = (data or {}).get("icon")
+    if raw is None:
+        return None
+    if not isinstance(raw, str):
+        raise ValidationError({"icon": "Debe ser un emoji, o vacío para quitarlo"})
+    icon = raw.strip()
+    if not icon:
+        return None
+    if len(icon) > ICON_MAX_LENGTH or any(ord(ch) < 128 or ch.isspace() for ch in icon):
+        raise ValidationError({"icon": "Debe ser un emoji, o vacío para quitarlo"})
+    return icon
+
+
 def validate_budget(data):
     """Presupuesto mensual de una categoría de gasto: positivo, o `null` para quitarlo."""
     data = data or {}

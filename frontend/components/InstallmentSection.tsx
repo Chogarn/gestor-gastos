@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { Category, InstallmentPlan, api, isUnauthorized } from "@/lib/api";
 import { parseLocalDate } from "@/lib/dates";
 import { useFormatMoney } from "@/lib/user-context";
-import { PencilIcon, TrashIcon } from "./icons";
+import { CardIcon, PencilIcon, TrashIcon } from "./icons";
 import InstallmentModal from "./InstallmentModal";
 import { ListSkeleton } from "./Skeleton";
 import { useConfirm, useToast } from "./Feedback";
+import EmptyState from "./EmptyState";
+import CategoryLabel from "./CategoryLabel";
 
 const primaryButton =
   "rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700";
@@ -111,10 +113,16 @@ export default function InstallmentSection({ categories, onChanged, onUnauthoriz
       {plans === null ? (
         !error && <ListSkeleton />
       ) : plans.length === 0 ? (
-        <p className="py-6 text-center text-sm text-zinc-500">
-          Todavía no hay compras en cuotas. También puedes cargarlas desde &quot;+ Nuevo gasto&quot;,
-          con la opción &quot;Pagar en cuotas&quot;.
-        </p>
+        <EmptyState
+          icon={<CardIcon />}
+          title="Todavía no hay compras en cuotas"
+          description={
+            <>
+              También puedes cargarlas desde &quot;+ Nuevo gasto&quot;, con la opción &quot;Pagar en
+              cuotas&quot;.
+            </>
+          }
+        />
       ) : (
         <ul className="divide-y divide-zinc-100 dark:divide-zinc-900">
           {plans.map((plan) => {
@@ -124,7 +132,7 @@ export default function InstallmentSection({ categories, onChanged, onUnauthoriz
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{plan.description}</p>
                   <p className="text-xs text-zinc-500">
-                    {plan.category} · {plan.account} · {formatMoney(plan.total_amount)} en{" "}
+                    <CategoryLabel name={plan.category} icon={plan.category_icon} /> · {plan.account} · {formatMoney(plan.total_amount)} en{" "}
                     {plan.installments} cuotas de {formatMoney(plan.installment_amount)}
                   </p>
                   <div
@@ -136,7 +144,7 @@ export default function InstallmentSection({ categories, onChanged, onUnauthoriz
                     className="mt-2 h-1.5 max-w-xs overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"
                   >
                     <div
-                      className={`h-full rounded-full ${done ? "bg-emerald-500" : "bg-rose-500"}`}
+                      className={`h-full rounded-full motion-safe:animate-grow motion-safe:transition-[width] motion-safe:duration-500 ${done ? "bg-emerald-500" : "bg-rose-500"}`}
                       style={{ width: `${(plan.generated / plan.installments) * 100}%` }}
                     />
                   </div>

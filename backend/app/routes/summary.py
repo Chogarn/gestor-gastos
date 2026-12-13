@@ -22,18 +22,18 @@ def _by_category(model, start, end):
     """Total del periodo por categoría (de mayor a menor) y suma global."""
     total = func.sum(model.amount)
     rows = (
-        db.session.query(Category.id, Category.name, total)
+        db.session.query(Category.id, Category.name, Category.icon, total)
         .join(model, model.category_id == Category.id)
         .filter(model.user_id == current_user_id(), model.date >= start, model.date < end)
-        .group_by(Category.id, Category.name)
+        .group_by(Category.id, Category.name, Category.icon)
         .order_by(total.desc())
         .all()
     )
     breakdown = [
-        {"category_id": cid, "category": name, "total": str(amount)}
-        for cid, name, amount in rows
+        {"category_id": cid, "category": name, "icon": icon, "total": str(amount)}
+        for cid, name, icon, amount in rows
     ]
-    return breakdown, sum((Decimal(amount) for _, _, amount in rows), Decimal("0"))
+    return breakdown, sum((Decimal(amount) for *_, amount in rows), Decimal("0"))
 
 
 @bp.get("/summary")

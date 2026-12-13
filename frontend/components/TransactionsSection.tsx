@@ -271,6 +271,7 @@ export default function TransactionsSection({ view }: { view: View }) {
           title={config.chartTitle}
           rows={byCategory ?? []}
           emptyText={config.emptyText}
+          emptyAction={{ label: `+ ${config.newTitle}`, onClick: openAdd }}
           categories={categories}
           comparison={
             previous

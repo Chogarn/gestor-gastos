@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { ApiError, Category, Kind, api, isUnauthorized } from "@/lib/api";
 import { useConfirm, useToast } from "./Feedback";
+import CategoryLabel from "./CategoryLabel";
+import EmojiPicker from "./EmojiPicker";
 
 type Props = {
   kind: Kind;
@@ -32,10 +34,12 @@ export default function CategoryManager({
   const confirm = useConfirm();
   const toast = useToast();
   const [name, setName] = useState("");
+  const [icon, setIcon] = useState<string | null>(null);
   const [error, setError] = useState("");
-  // Categoría que se está renombrando (una a la vez) y el texto del campo.
+  // Categoría que se está editando (una a la vez): nombre e ícono en borrador.
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
+  const [draftIcon, setDraftIcon] = useState<string | null>(null);
 
   function report(err: unknown, fallback: string) {
     if (isUnauthorized(err)) return onUnauthorized();
@@ -48,8 +52,9 @@ export default function CategoryManager({
     if (!trimmed) return;
     setError("");
     try {
-      await api.createCategory(trimmed, kind);
+      await api.createCategory(trimmed, kind, icon);
       setName("");
+      setIcon(null);
       onChange();
     } catch (err) {
       report(err, "No se pudo crear");
@@ -59,22 +64,27 @@ export default function CategoryManager({
   function startRename(category: Category) {
     setError("");
     setDraft(category.name);
+    setDraftIcon(category.icon);
     setEditingId(category.id);
   }
 
   async function saveRename(e: React.FormEvent, category: Category) {
     e.preventDefault();
     const trimmed = draft.trim();
-    // Sin cambios (o vacío): se cierra la edición sin llamar a la API.
-    if (!trimmed || trimmed === category.name) return setEditingId(null);
+    // Sin nombre, o sin cambios: se cierra la edición sin llamar a la API.
+    const fields = {
+      ...(trimmed && trimmed !== category.name ? { name: trimmed } : {}),
+      ...(draftIcon !== category.icon ? { icon: draftIcon } : {}),
+    };
+    if (!trimmed || Object.keys(fields).length === 0) return setEditingId(null);
     setError("");
     try {
-      await api.renameCategory(category.id, trimmed);
+      await api.updateCategory(category.id, fields);
       setEditingId(null);
       // Recarga todo: movimientos, resumen y presupuestos muestran el nombre de la categoría.
       onChange();
     } catch (err) {
-      report(err, "No se pudo renombrar");
+      report(err, "No se pudo guardar");
     }
   }
 
@@ -104,6 +114,12 @@ export default function CategoryManager({
                 onSubmit={(e) => saveRename(e, c)}
                 className="flex items-center gap-1 rounded-full bg-zinc-100 py-0.5 pr-2 pl-1 text-sm dark:bg-zinc-900"
               >
+                <EmojiPicker
+                  value={draftIcon}
+                  onChange={setDraftIcon}
+                  label={`Ícono de ${c.name}`}
+                  size="sm"
+                />
                 <input
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
@@ -115,7 +131,7 @@ export default function CategoryManager({
                 />
                 <button
                   type="submit"
-                  aria-label="Guardar nombre"
+                  aria-label="Guardar cambios"
                   className="px-1 text-zinc-500 hover:text-emerald-600"
                 >
                   ✓
@@ -135,11 +151,13 @@ export default function CategoryManager({
               key={c.id}
               className="flex items-center gap-2 rounded-full bg-zinc-100 px-3 py-1 text-sm dark:bg-zinc-900"
             >
-              {c.name}
+              <span>
+                <CategoryLabel name={c.name} icon={c.icon} />
+              </span>
               <button
                 onClick={() => startRename(c)}
-                aria-label={`Renombrar categoría ${c.name}`}
-                title="Renombrar"
+                aria-label={`Editar categoría ${c.name}`}
+                title="Editar nombre e ícono"
                 className="text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
               >
                 ✎
@@ -157,6 +175,7 @@ export default function CategoryManager({
         )}
       </ul>
       <form onSubmit={add} className="flex gap-2">
+        <EmojiPicker value={icon} onChange={setIcon} label="Ícono de la nueva categoría" />
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}

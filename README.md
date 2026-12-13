@@ -20,6 +20,7 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
   <img src="docs/capturas/movimientos-oscuro.png" alt="Lista de movimientos agrupados por día, modo oscuro" width="49%">
 </p>
 <p align="center">
+  <img src="docs/capturas/cuentas.png" alt="Cuentas con su saldo, transferencias y metas de ahorro" width="49%">
   <img src="docs/capturas/movil-resumen.png" alt="Resumen del mes en el celular" width="24%">
   <img src="docs/capturas/movil-presupuestos.png" alt="Presupuestos en el celular" width="24%">
 </p>
@@ -27,12 +28,12 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
 ## Funcionalidades
 
 - **Cuentas de usuario** con registro e inicio de sesión; cada persona solo ve sus propios datos.
-- **Gastos e ingresos** con categorías propias (separadas para gastos e ingresos, se pueden renombrar), búsqueda por texto y filtros por mes, categoría, rango de fechas y monto, edición y borrado, y exportación a CSV para Excel de lo que muestra la lista.
+- **Gastos e ingresos** con categorías propias (separadas para gastos e ingresos, con su emoji, se pueden renombrar), búsqueda por texto y filtros por mes, categoría, rango de fechas y monto, edición y borrado con "Deshacer", y exportación a CSV para Excel de lo que muestra la lista.
 - **Resumen mensual**: balance con comparación contra el mes anterior (en los totales y en cada categoría), proyección a fin de mes, próximos vencimientos de los siguientes 30 días (recurrentes y cuotas), totales y desglose por categoría con gráfico circular.
-- **Evolución** de ingresos y gastos por día, semana, mes o año; al pulsar un punto del gráfico se filtra ese mes.
+- **Evolución** de ingresos y gastos por día, semana, mes o año, con el detalle de cada punto al pasar el mouse; al pulsar un punto del gráfico se filtra ese mes.
 - **Presupuestos por categoría** con barra de progreso que pasa de verde a ámbar (80 %) y a rojo al superarse.
-- **Cuentas** (efectivo, banco, tarjeta, billetera virtual) con saldo propio, y **transferencias** entre ellas que no cuentan como gasto ni ingreso.
-- **Metas de ahorro** con barra de progreso y cuánto ahorrar por mes para llegar a la fecha: con aportes y retiros propios o siguiendo el saldo de una cuenta.
+- **Cuentas** (efectivo, banco, tarjeta, billetera virtual), cada una como una tarjeta del color de su tipo con su saldo, y **transferencias** entre ellas que no cuentan como gasto ni ingreso.
+- **Metas de ahorro** con anillo de progreso y cuánto ahorrar por mes para llegar a la fecha: con aportes y retiros propios o siguiendo el saldo de una cuenta.
 - **Movimientos recurrentes** (sueldo, alquiler, gimnasio, seguro anual…) semanales, mensuales o anuales, con fecha de inicio y de fin (o una cantidad de repeticiones), que se generan solos, con pausa y reanudación.
 - **Compras en cuotas**: una compra de 1.200 en 6 cuotas se carga una vez y cada mes aparece su cuota como gasto, con lo que falta pagar y la próxima cuota a la vista.
 - **Perfil**: nombre, moneda de visualización (10 monedas), estadísticas y cambio de contraseña.
@@ -131,7 +132,8 @@ docs/           referencia de la API y capturas
 - **Recurrentes:** pausar una plantilla deja de generar sin borrar nada; al reanudarla se pone al día de una vez. Editar o borrar una plantilla no toca los movimientos que ya generó, y cambiarle el día o la frecuencia no duplica el período en curso. Las anuales aparecen al empezar su mes, no antes.
 - **Metas de ahorro:** los aportes a mano son plata apartada de forma virtual (no mueven el saldo de ninguna cuenta ni cuentan como gasto); una meta vinculada a una cuenta sigue su saldo, y para ahorrar se transfiere a esa cuenta.
 - **Cuotas:** a diferencia de las recurrentes, una compra en cuotas es una sola compra: editarla recalcula las cuotas ya cargadas y borrarla las borra todas. Una cuota suelta se puede editar (por ejemplo, para sumarle intereses) pero no borrar.
-- **Categorías:** borrar una pide confirmación, y el servidor lo rechaza si tiene movimientos o plantillas asociadas.
+- **Categorías:** borrar una pide confirmación, y el servidor lo rechaza si tiene movimientos o plantillas asociadas. Las categorías por defecto vienen con un emoji, que se puede cambiar o quitar; es solo decorativo (los colores del gráfico se asignan por ranking).
+- **Borrar un movimiento** no pregunta: desaparece al instante y un aviso ofrece "Deshacer" durante 5 segundos; recién al irse el aviso se borra de verdad. Lo demás (cuentas, metas, recurrentes, cuotas) pide confirmación antes.
 - **Datos:** viven en el volumen `pgdata` y sobreviven a `docker compose down` (`docker compose down -v` los borra).
 
 ## Configuración

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ApiError, Category, CategoryTotal, api, isUnauthorized } from "@/lib/api";
 import { useFormatMoney } from "@/lib/user-context";
 import BudgetBar from "./BudgetBar";
+import CategoryLabel from "./CategoryLabel";
 
 type Props = {
   /** Categorías de gasto (ya filtradas por `kind`) */
@@ -65,7 +66,9 @@ export default function BudgetsCard({ categories, byCategory, onChanged, onUnaut
           return (
             <li key={c.id}>
               <div className="mb-1 flex items-center justify-between gap-2 text-sm">
-                <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                <span className="min-w-0 flex-1 truncate">
+                  <CategoryLabel name={c.name} icon={c.icon} />
+                </span>
                 {editingId === c.id ? (
                   <BudgetEditor
                     initial={c.budget}

@@ -34,10 +34,27 @@
 }
 
 /* Entradas cortas de avisos y diálogos (`motion-safe:animate-toast-in`/`-dialog-in`: con
-   "reducir movimiento" del sistema aparecen sin animación) */
+   "reducir movimiento" del sistema aparecen sin animación).
+   `animate-grow` llena una barra de progreso desde 0 hasta el ancho que le da su `style`:
+   el `from` solo fija `width: 0` y el `to` implícito es el ancho real de la barra. */
 @theme {
   --animate-toast-in: toast-in 0.2s ease-out;
   --animate-dialog-in: dialog-in 0.15s ease-out;
+  --animate-grow: grow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-ring: ring 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  @keyframes grow {
+    from {
+      width: 0;
+    }
+  }
+
+  /* Anillo de progreso (SVG): arranca vacío; el final es el `stroke-dashoffset` del elemento */
+  @keyframes ring {
+    from {
+      stroke-dashoffset: var(--ring-empty);
+    }
+  }
 
   @keyframes toast-in {
     from {

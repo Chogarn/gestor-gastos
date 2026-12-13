@@ -8,6 +8,9 @@ import { useFormatMoney } from "@/lib/user-context";
 import { View, VIEWS } from "@/lib/views";
 import RecurringModal from "./RecurringModal";
 import { useConfirm, useToast } from "./Feedback";
+import EmptyState from "./EmptyState";
+import { RepeatIcon } from "./icons";
+import CategoryLabel from "./CategoryLabel";
 
 const primaryButton =
   "rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700";
@@ -99,9 +102,11 @@ export default function RecurringSection({ view, onUnauthorized }: Props) {
       )}
 
       {items.length === 0 ? (
-        <p className="py-6 text-center text-sm text-zinc-500">
-          Todavía no hay {config.listTitle.toLowerCase()} recurrentes.
-        </p>
+        <EmptyState
+          icon={<RepeatIcon />}
+          title={`Todavía no hay ${config.listTitle.toLowerCase()} recurrentes`}
+          description="Lo que se repite (alquiler, sueldo, suscripciones) se carga solo cada semana, mes o año."
+        />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -120,7 +125,9 @@ export default function RecurringSection({ view, onUnauthorized }: Props) {
               {items.map((item) => (
                 <tr key={item.id} className="border-b border-zinc-100 dark:border-zinc-900">
                   <td className="py-2 pr-4">{item.description}</td>
-                  <td className="py-2 pr-4">{item.category}</td>
+                  <td className="py-2 pr-4">
+                    <CategoryLabel name={item.category} icon={item.category_icon} />
+                  </td>
                   {/* min-w: en el celular la tabla se desplaza de costado en vez de apretar
                       esta columna, que es la de texto más largo */}
                   <td className="min-w-40 py-2 pr-4">

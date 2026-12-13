@@ -21,7 +21,7 @@ export default function BudgetBar({ spent, budget, label }: Props) {
       aria-valuemax={100}
       className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"
     >
-      <div className={`h-full rounded-full ${color}`} style={{ width: `${pct}%` }} />
+      <div className={`h-full rounded-full motion-safe:animate-grow motion-safe:transition-[width] motion-safe:duration-500 ${color}`} style={{ width: `${pct}%` }} />
     </div>
   );
 }

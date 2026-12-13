@@ -33,6 +33,7 @@ import QuickAddFab from "./QuickAddFab";
 import TransactionModal from "./TransactionModal";
 import RecentMovements, { RecentMovement } from "./RecentMovements";
 import UpcomingPayments from "./UpcomingPayments";
+import CategoryLabel from "./CategoryLabel";
 
 type DashboardTab = "balance" | "evolucion" | "movimientos";
 const DASHBOARD_TABS = [
@@ -324,7 +325,9 @@ export default function Dashboard() {
                   return (
                     <li key={c.category}>
                       <div className="flex items-baseline gap-3">
-                        <span className="min-w-0 flex-1 truncate">{c.category}</span>
+                        <span className="min-w-0 flex-1 truncate">
+                          <CategoryLabel name={c.category} icon={c.icon} />
+                        </span>
                         <span className="font-medium tabular-nums">{formatMoney(amount)}</span>
                         <span className="w-9 text-right text-zinc-500 tabular-nums dark:text-zinc-400">
                           {pct}%
@@ -334,7 +337,7 @@ export default function Dashboard() {
                         aria-hidden="true"
                         className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"
                       >
-                        <div className="h-full rounded-full bg-rose-400" style={{ width: `${pct}%` }} />
+                        <div className="h-full rounded-full bg-rose-400 motion-safe:animate-grow motion-safe:transition-[width] motion-safe:duration-500" style={{ width: `${pct}%` }} />
                       </div>
                       {comparison && (
                         <MonthDelta

@@ -3,6 +3,9 @@
 import { Transaction } from "@/lib/api";
 import { formatDayHeader, groupByDay } from "@/lib/transactions";
 import { useFormatMoney } from "@/lib/user-context";
+import EmptyState from "./EmptyState";
+import { ListIcon } from "./icons";
+import CategoryLabel from "./CategoryLabel";
 
 type Props = {
   items: Transaction[];
@@ -28,7 +31,7 @@ export default function TransactionsByDay({
   const formatMoney = useFormatMoney();
 
   if (items.length === 0) {
-    return <p className="py-8 text-center text-sm text-zinc-500">{emptyText}</p>;
+    return <EmptyState icon={<ListIcon />} title={emptyText} />;
   }
 
   const groups = groupByDay(items);
@@ -53,7 +56,9 @@ export default function TransactionsByDay({
               {group.items.map((t) => (
                 <li key={t.id} className="flex items-center justify-between gap-4 py-2.5">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{t.category}</p>
+                    <p className="truncate text-sm font-medium">
+                      <CategoryLabel name={t.category} icon={t.category_icon} />
+                    </p>
                     <p className="truncate text-xs text-zinc-500">
                       {t.description}
                       {t.installment && (

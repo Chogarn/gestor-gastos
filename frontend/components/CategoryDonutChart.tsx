@@ -3,11 +3,17 @@ import { PreviousTotals } from "@/lib/comparison";
 import { useFormatMoney } from "@/lib/user-context";
 import BudgetBar from "./BudgetBar";
 import MonthDelta from "./MonthDelta";
+import EmptyState, { emptyStateAction } from "./EmptyState";
+import { ChartIcon } from "./icons";
+import CategoryLabel from "./CategoryLabel";
 
 type Props = {
   title: string;
   rows: CategoryTotal[];
   emptyText: string;
+  /** Acción del estado vacío (p. ej. abrir "Nuevo gasto"): en la pestaña Gráfico no hay otro
+   * botón de alta a la vista en pantallas grandes */
+  emptyAction?: { label: string; onClick: () => void };
   /** Para mostrar la barra de presupuesto de cada categoría que tenga uno (solo gastos), y
    * los nombres de las que tuvieron movimientos el mes anterior pero no este */
   categories: Category[];
@@ -50,6 +56,7 @@ export default function CategoryDonutChart({
   title,
   rows,
   emptyText,
+  emptyAction,
   categories,
   comparison,
 }: Props) {
@@ -62,7 +69,18 @@ export default function CategoryDonutChart({
   if (rows.length === 0 || total <= 0) {
     return (
       <section className="rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800">
-        <p className="py-8 text-center text-sm text-zinc-500">{emptyText}</p>
+        <EmptyState
+          icon={<ChartIcon />}
+          title={emptyText}
+          description="Cuando haya movimientos en el mes elegido, acá vas a ver cómo se reparten por categoría."
+          action={
+            emptyAction && (
+              <button onClick={emptyAction.onClick} className={emptyStateAction}>
+                {emptyAction.label}
+              </button>
+            )
+          }
+        />
       </section>
     );
   }
@@ -91,6 +109,7 @@ export default function CategoryDonutChart({
   const slices = [
     ...visible.map((r, i) => ({
       label: r.category,
+      icon: r.icon as string | null,
       amount: Number(r.total),
       color: PALETTE[i],
       categoryId: r.category_id as number | undefined,
@@ -99,6 +118,7 @@ export default function CategoryDonutChart({
       ? [
           {
             label: "Otras categorías",
+            icon: null,
             amount: restTotal,
             color: OTHER_COLOR,
             categoryId: undefined,
@@ -187,7 +207,9 @@ export default function CategoryDonutChart({
                     className="size-2.5 shrink-0 rounded-full"
                     style={{ backgroundColor: a.color }}
                   />
-                  <span className="min-w-0 flex-1 truncate">{a.label}</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    <CategoryLabel name={a.label} icon={a.icon} />
+                  </span>
                   <span className="flex shrink-0 items-baseline gap-3">
                     <span className="text-right font-medium tabular-nums">
                       {formatMoney(a.amount)}

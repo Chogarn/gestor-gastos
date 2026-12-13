@@ -24,6 +24,8 @@ export type Category = {
   kind: Kind;
   /** Tope mensual (solo categorías de gasto); `null` = sin presupuesto puesto */
   budget: string | null;
+  /** Emoji que acompaña al nombre; `null` = sin ícono */
+  icon: string | null;
 };
 
 // Los gastos y los ingresos tienen exactamente los mismos campos
@@ -34,6 +36,7 @@ export type Transaction = {
   date: string;
   category_id: number;
   category: string;
+  category_icon: string | null;
   account_id: number;
   /** Nombre de la cuenta */
   account: string;
@@ -46,7 +49,7 @@ export type Transaction = {
 /** `account_id` opcional: sin él, el backend usa la cuenta más antigua del usuario */
 export type TransactionInput = Omit<
   Transaction,
-  "id" | "category" | "account" | "account_id" | "installment" | "recurring_id"
+  "id" | "category" | "category_icon" | "account" | "account_id" | "installment" | "recurring_id"
 > & {
   account_id?: number;
 };
@@ -65,6 +68,7 @@ export type InstallmentPlan = {
   first_date: string;
   category_id: number;
   category: string;
+  category_icon: string | null;
   account_id: number;
   account: string;
   /** Cuotas que ya son gastos */
@@ -97,6 +101,7 @@ export type RecurringTransaction = {
   description: string;
   category_id: number;
   category: string;
+  category_icon: string | null;
   frequency: Frequency;
   /** 1 a 31, mensuales y anuales (null en semanales); en meses más cortos, el último día */
   day_of_month: number | null;
@@ -120,7 +125,7 @@ export type RecurringTransaction = {
 
 export type RecurringInput = Omit<
   RecurringTransaction,
-  "id" | "category" | "account" | "account_id" | "next_date" | "finished" | "start_date"
+  "id" | "category" | "category_icon" | "account" | "account_id" | "next_date" | "finished" | "start_date"
 > & { account_id?: number; start_date?: string };
 
 /** Un vencimiento de los próximos días: repetición de una recurrente o cuota de un plan. */
@@ -203,7 +208,12 @@ export type GoalContribution = {
 
 export type GoalContributionInput = Omit<GoalContribution, "id" | "goal_id">;
 
-export type CategoryTotal = { category_id: number; category: string; total: string };
+export type CategoryTotal = {
+  category_id: number;
+  category: string;
+  icon: string | null;
+  total: string;
+};
 
 export type Summary = {
   month: string;
@@ -348,15 +358,16 @@ export const api = {
     }),
 
   categories: () => request<Category[]>("/categories"),
-  createCategory: (name: string, kind: Kind) =>
+  createCategory: (name: string, kind: Kind, icon: string | null = null) =>
     request<Category>("/categories", {
       method: "POST",
-      body: JSON.stringify({ name, kind }),
+      body: JSON.stringify({ name, kind, icon }),
     }),
   deleteCategory: (id: number) =>
     request<void>(`/categories/${id}`, { method: "DELETE" }),
-  renameCategory: (id: number, name: string) =>
-    request<Category>(`/categories/${id}`, { method: "PUT", body: JSON.stringify({ name }) }),
+  /** Nombre y/o ícono: solo cambia lo que venga */
+  updateCategory: (id: number, fields: { name?: string; icon?: string | null }) =>
+    request<Category>(`/categories/${id}`, { method: "PUT", body: JSON.stringify(fields) }),
   updateCategoryBudget: (id: number, budget: string | null) =>
     request<Category>(`/categories/${id}`, { method: "PUT", body: JSON.stringify({ budget }) }),
 

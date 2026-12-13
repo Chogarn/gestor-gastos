@@ -3,6 +3,9 @@ import { Transaction } from "@/lib/api";
 import { formatDayHeader, groupByDay } from "@/lib/transactions";
 import { useFormatMoney } from "@/lib/user-context";
 import { VIEWS, View } from "@/lib/views";
+import EmptyState, { emptyStateAction } from "./EmptyState";
+import { ListIcon } from "./icons";
+import CategoryLabel from "./CategoryLabel";
 
 export type RecentMovement = Transaction & { view: View };
 
@@ -19,15 +22,16 @@ export default function RecentMovements({ items }: Props) {
   return (
     <section className="rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800">
       {items.length === 0 ? (
-        <p className="py-6 text-center text-sm text-zinc-500">
-          Aún no has registrado ningún movimiento.{" "}
-          <Link
-            href={VIEWS.expenses.href}
-            className="text-emerald-700 hover:underline dark:text-emerald-400"
-          >
-            Empieza aquí
-          </Link>
-        </p>
+        <EmptyState
+          icon={<ListIcon />}
+          title="Aún no registraste ningún movimiento"
+          description="Carga tu primer gasto y acá vas a ver los últimos, día por día."
+          action={
+            <Link href={VIEWS.expenses.href} className={emptyStateAction}>
+              Ir a Gastos
+            </Link>
+          }
+        />
       ) : (
         // `divide-y` en Tailwind v4 le da el borde a `border-bottom` de los elementos que
         // NO son el último (no `border-top` a los que no son el primero) — mismo patrón
@@ -53,7 +57,9 @@ export default function RecentMovements({ items }: Props) {
                         className="flex items-center justify-between gap-4 py-2.5"
                       >
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium">{t.category}</p>
+                          <p className="truncate text-sm font-medium">
+                            <CategoryLabel name={t.category} icon={t.category_icon} />
+                          </p>
                           <p className="truncate text-xs text-zinc-500">{t.description}</p>
                         </div>
                         <span

@@ -88,6 +88,60 @@ export function DollarIcon() {
   );
 }
 
+// Tipos de cuenta (tarjetas de /accounts)
+
+/** Efectivo: billete */
+export function CashIcon() {
+  return (
+    <svg {...common}>
+      <rect x="2" y="6" width="20" height="12" rx="2" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M6 12h.01M18 12h.01" />
+    </svg>
+  );
+}
+
+/** Banco: edificio con columnas */
+export function BankIcon() {
+  return (
+    <svg {...common}>
+      <path d="M3 10 12 4l9 6" />
+      <path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8" />
+      <path d="M3 21h18" />
+    </svg>
+  );
+}
+
+/** Tarjeta: tarjeta con banda */
+export function CardIcon() {
+  return (
+    <svg {...common}>
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <path d="M2 10h20" />
+      <path d="M6 15h4" />
+    </svg>
+  );
+}
+
+/** Billetera virtual */
+export function WalletIcon() {
+  return (
+    <svg {...common}>
+      <path d="M20 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-4a2 2 0 0 0 0 4h4v3a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V5" />
+    </svg>
+  );
+}
+
+/** Otra: círculo con puntos */
+export function DotsIcon() {
+  return (
+    <svg {...common}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M8 12h.01M12 12h.01M16 12h.01" />
+    </svg>
+  );
+}
+
 // Íconos chicos (16px) de acción, para botones de editar/borrar en listas
 const small = { ...common, width: 16, height: 16 };
 

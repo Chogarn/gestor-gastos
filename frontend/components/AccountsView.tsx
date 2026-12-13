@@ -2,14 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Account, ApiError, SavingsGoal, Transfer, api, isUnauthorized } from "@/lib/api";
+import { Account, AccountKind, ApiError, SavingsGoal, Transfer, api, isUnauthorized } from "@/lib/api";
 import { ACCOUNT_KIND_LABELS } from "@/lib/accounts";
 import { formatDayHeader } from "@/lib/transactions";
 import { heroBand, heroLabel } from "@/lib/styles";
 import { useFormatMoney } from "@/lib/user-context";
 import AccountModal from "./AccountModal";
 import GoalsSection from "./GoalsSection";
-import { PencilIcon, TrashIcon } from "./icons";
+import { BankIcon, CardIcon, CashIcon, DotsIcon, PencilIcon, TrashIcon, WalletIcon } from "./icons";
 import Money from "./Money";
 import { Loading, Skeleton } from "./Skeleton";
 import TransferModal from "./TransferModal";
@@ -22,6 +22,21 @@ const secondaryButton =
 const editButton =
   "rounded-md p-1.5 text-emerald-700 hover:bg-zinc-100 dark:text-emerald-400 dark:hover:bg-zinc-900";
 const deleteButton = "rounded-md p-1.5 text-red-600 hover:bg-zinc-100 dark:hover:bg-zinc-900";
+// Editar/borrar sobre el degradé de las tarjetas de cuenta
+const cardButton = "rounded-md p-1.5 text-white/85 hover:bg-white/15 hover:text-white";
+
+/**
+ * Cada cuenta se ve como una tarjeta del color de su tipo. Todos los degradés son tonos
+ * 700–900 para que el texto blanco (también el chico) tenga contraste AA. El tipo sigue
+ * siendo solo una etiqueta: no cambia cómo se calcula el saldo.
+ */
+const KIND_STYLE: Record<AccountKind, { gradient: string; icon: React.ReactNode }> = {
+  cash: { gradient: "from-emerald-700 to-teal-900", icon: <CashIcon /> },
+  bank: { gradient: "from-sky-700 to-blue-900", icon: <BankIcon /> },
+  card: { gradient: "from-zinc-700 to-zinc-900", icon: <CardIcon /> },
+  wallet: { gradient: "from-violet-700 to-indigo-900", icon: <WalletIcon /> },
+  other: { gradient: "from-slate-600 to-slate-800", icon: <DotsIcon /> },
+};
 
 /**
  * Página Cuentas: saldo total, una tarjeta por cuenta (efectivo, banco, tarjeta...) con su
@@ -157,40 +172,52 @@ export default function AccountsView() {
           return (
             <li
               key={a.id}
-              className="rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800"
+              className={`flex min-h-40 flex-col rounded-2xl bg-linear-to-br p-5 text-white shadow-md ${KIND_STYLE[a.kind].gradient}`}
             >
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-xs font-medium tracking-wide text-zinc-500 uppercase">
-                    {ACCOUNT_KIND_LABELS[a.kind]}
-                  </p>
-                  <h2 className="truncate font-medium">{a.name}</h2>
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/15">
+                    {KIND_STYLE[a.kind].icon}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium tracking-wide text-white/80 uppercase">
+                      {ACCOUNT_KIND_LABELS[a.kind]}
+                    </p>
+                    <h2 className="truncate font-medium">{a.name}</h2>
+                  </div>
                 </div>
                 <div className="flex shrink-0">
                   <button
                     onClick={() => setEditingAccount(a)}
                     aria-label={`Editar ${a.name}`}
-                    className={editButton}
+                    className={cardButton}
                   >
                     <PencilIcon />
                   </button>
                   <button
                     onClick={() => removeAccount(a)}
                     aria-label={`Borrar ${a.name}`}
-                    className={deleteButton}
+                    className={cardButton}
                   >
                     <TrashIcon />
                   </button>
                 </div>
               </div>
-              <p
-                className={`mt-3 text-2xl font-semibold ${balance < 0 ? "text-red-600" : ""}`}
-              >
-                <Money value={balance} />
-              </p>
-              <p className="mt-1 text-xs text-zinc-500 tabular-nums">
-                Saldo inicial: {formatMoney(a.initial_balance)}
-              </p>
+              <div className="mt-auto pt-4">
+                {/* Sobre el degradé no hay rojo legible: un saldo negativo se marca con una
+                    etiqueta además del signo (en una tarjeta de crédito es la deuda) */}
+                {balance < 0 && (
+                  <span className="mb-1 inline-block rounded-full bg-white/20 px-2 py-0.5 text-xs font-medium">
+                    {a.kind === "card" ? "Deuda" : "Saldo negativo"}
+                  </span>
+                )}
+                <p className="text-2xl font-semibold">
+                  <Money value={balance} />
+                </p>
+                <p className="mt-1 text-xs text-white/80 tabular-nums">
+                  Saldo inicial: {formatMoney(a.initial_balance)}
+                </p>
+              </div>
             </li>
           );
         })}
