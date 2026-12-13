@@ -5,6 +5,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Category, Granularity, PeriodTotals, Summary, api, isUnauthorized } from "@/lib/api";
 import { PreviousTotals, previousTotals } from "@/lib/comparison";
+import {
+  Projection,
+  beforeProjectionWindow,
+  projectMonth,
+  projectionWindowStart,
+} from "@/lib/projection";
 import { addMonths, currentMonth, formatMonth, todayISO } from "@/lib/dates";
 import { useFormatMoney } from "@/lib/user-context";
 import { VIEWS, View } from "@/lib/views";
@@ -59,6 +65,8 @@ export default function Dashboard() {
     granularity: "month",
     periods: [],
   });
+  // Solo para el mes en curso (null en otros meses o sin historia suficiente)
+  const [projection, setProjection] = useState<Projection | null>(null);
   const [recentMovements, setRecentMovements] = useState<RecentMovement[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [quickAdd, setQuickAdd] = useState<View | null>(null);
@@ -75,6 +83,8 @@ export default function Dashboard() {
 
   useEffect(() => {
     let cancelled = false;
+    const today = todayISO();
+    const isCurrentMonth = month === today.slice(0, 7);
     Promise.all([
       api.summary(month),
       api.history(pendingGranularity, DEFAULT_PERIODS[pendingGranularity], todayISO()),
@@ -84,10 +94,26 @@ export default function Dashboard() {
       api.categories(),
       api.expenses.list({ month: addMonths(month, -1) }),
       api.incomes.list({ month: addMonths(month, -1) }),
+      // Para la proyección: gastos de los últimos 30 días, y si hay alguno más viejo
+      isCurrentMonth
+        ? api.expenses.list({ dateFrom: projectionWindowStart(today), dateTo: today })
+        : null,
+      isCurrentMonth ? api.expenses.list({ dateTo: beforeProjectionWindow(today), limit: 1 }) : null,
     ])
-      .then(([sum, hist, expenses, incomes, cats, prevExpenses, prevIncomes]) => {
+      .then(([sum, hist, expenses, incomes, cats, prevExpenses, prevIncomes, recent, older]) => {
         if (cancelled) return;
         setSummary(sum);
+        setProjection(
+          recent && older
+            ? projectMonth({
+                today,
+                spent: Number(sum.total),
+                incomes: Number(sum.income_total),
+                recent,
+                hasOlderHistory: older.length > 0,
+              })
+            : null,
+        );
         setComparison({
           expense: previousTotals(month, prevExpenses),
           income: previousTotals(month, prevIncomes),
@@ -228,6 +254,36 @@ export default function Dashboard() {
               </button>
             </div>
           </dl>
+
+          {projection && projection.daysLeft > 0 && (
+            <div className="mt-6 border-t border-zinc-200 pt-5 dark:border-zinc-800">
+              <h2 className="mb-3 text-sm text-zinc-500">Proyección a fin de mes</h2>
+              <dl className="grid grid-cols-2 gap-4 text-center">
+                <div>
+                  <dt className="text-xs text-zinc-500">Gastos estimados</dt>
+                  <dd className={`font-medium tabular-nums ${VIEWS.expenses.amountClass}`}>
+                    {formatMoney(projection.expenses)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-zinc-500">Balance estimado</dt>
+                  <dd
+                    className={`font-medium tabular-nums ${
+                      projection.balance < 0 ? "text-red-600" : "text-emerald-600"
+                    }`}
+                  >
+                    {formatMoney(projection.balance)}
+                  </dd>
+                </div>
+              </dl>
+              <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
+                Lo gastado + {formatMoney(projection.dailyAverage)}/día ×{" "}
+                {projection.daysLeft} {projection.daysLeft === 1 ? "día" : "días"} que{" "}
+                {projection.daysLeft === 1 ? "falta" : "faltan"}, según tus gastos variables de
+                los últimos 30 días. Recurrentes y cuotas del mes ya incluidos.
+              </p>
+            </div>
+          )}
 
           {/* Las categorías con más gasto del mes: llena el hueco que dejaba la tarjeta
               sola en el celular y da algo útil sin cambiar de página. */}

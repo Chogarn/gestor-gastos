@@ -37,6 +37,8 @@ export type Transaction = {
   account_id: number;
   /** Nombre de la cuenta */
   account: string;
+  /** Plantilla recurrente que lo generó, o `null` si se cargó a mano */
+  recurring_id?: number | null;
   /** Solo en gastos: si es una cuota de una compra en cuotas, cuál (si no, `null`) */
   installment?: { plan_id: number; number: number; total: number } | null;
 };
@@ -44,7 +46,7 @@ export type Transaction = {
 /** `account_id` opcional: sin él, el backend usa la cuenta más antigua del usuario */
 export type TransactionInput = Omit<
   Transaction,
-  "id" | "category" | "account" | "account_id" | "installment"
+  "id" | "category" | "account" | "account_id" | "installment" | "recurring_id"
 > & {
   account_id?: number;
 };
