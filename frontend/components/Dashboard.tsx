@@ -12,6 +12,7 @@ import {
   api,
   isUnauthorized,
 } from "@/lib/api";
+import { budgetAlerts } from "@/lib/budget";
 import { PreviousTotals, previousTotals } from "@/lib/comparison";
 import {
   Projection,
@@ -34,6 +35,7 @@ import TransactionModal from "./TransactionModal";
 import RecentMovements, { RecentMovement } from "./RecentMovements";
 import UpcomingPayments from "./UpcomingPayments";
 import CategoryLabel from "./CategoryLabel";
+import BudgetAlerts from "./BudgetAlerts";
 
 type DashboardTab = "balance" | "evolucion" | "movimientos";
 const DASHBOARD_TABS = [
@@ -171,6 +173,7 @@ export default function Dashboard() {
   const balance = Number(summary?.balance ?? 0);
   const expenseTotal = Number(summary?.total ?? 0);
   const topExpenses = (summary?.by_category ?? []).slice(0, TOP_CATEGORIES);
+  const alerts = summary ? budgetAlerts(categories, summary.by_category) : [];
 
   return (
     // pb-28: deja lugar para que la barra de pestañas fija abajo no tape el contenido;
@@ -282,6 +285,9 @@ export default function Dashboard() {
               </button>
             </div>
           </dl>
+
+          {/* Arriba de la proyección: es lo más urgente de la tarjeta cuando aparece */}
+          <BudgetAlerts alerts={alerts} />
 
           {projection && projection.daysLeft > 0 && (
             <div className="mt-6 border-t border-zinc-200 pt-5 dark:border-zinc-800">

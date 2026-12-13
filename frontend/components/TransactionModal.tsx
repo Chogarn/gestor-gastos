@@ -9,6 +9,10 @@ import {
   isUnauthorized,
 } from "@/lib/api";
 import { useAccounts } from "@/lib/accounts";
+import { budgetPercent, crossedLevel } from "@/lib/budget";
+import { currentMonth, formatMonth } from "@/lib/dates";
+import { splitInstallments } from "@/lib/installments";
+import { useFormatMoney } from "@/lib/user-context";
 import { VIEWS, View } from "@/lib/views";
 import { useToast } from "./Feedback";
 import Modal from "./Modal";
@@ -27,7 +31,8 @@ type Props = {
   onUnauthorized: () => void;
 };
 
-/** Diálogo para crear o editar un gasto o un ingreso. */
+/** Diálogo para crear o editar un gasto o un ingreso. Si un gasto guardado hace cruzar el
+ * 80% o el 100% del presupuesto de su categoría, avisa con un segundo aviso flotante. */
 export default function TransactionModal({
   view,
   categories,
@@ -40,22 +45,36 @@ export default function TransactionModal({
   const resource = api[view];
   const accounts = useAccounts();
   const toast = useToast();
+  const formatMoney = useFormatMoney();
   const noun = config.noun.charAt(0).toUpperCase() + config.noun.slice(1);
 
   async function save(data: TransactionInput) {
-    await run(
+    const saved = await run(
       () => (editing ? resource.update(editing.id, data) : resource.create(data)),
       editing ? `${noun} guardado` : `${noun} agregado`,
     );
+    if (!saved) return;
+    // Cuánto sumó este guardado a la categoría y mes del gasto: al editar sin cambiar ni
+    // categoría ni mes, solo la diferencia (bajar un monto nunca avisa)
+    const sameBucket =
+      editing != null &&
+      editing.category_id === saved.category_id &&
+      editing.date.slice(0, 7) === saved.date.slice(0, 7);
+    const delta = Number(saved.amount) - (sameBucket ? Number(editing.amount) : 0);
+    await warnBudget(saved.category_id, saved.date, delta);
   }
 
   async function saveInstallments(data: InstallmentPlanInput) {
-    await run(() => api.installments.create(data), "Compra en cuotas agregada");
+    const saved = await run(() => api.installments.create(data), "Compra en cuotas agregada");
+    // Solo la 1.ª cuota cae en el mes de la compra (las demás no existen todavía)
+    const first = splitInstallments(data.total_amount, data.installments)?.[0];
+    if (saved && first) await warnBudget(data.category_id, data.first_date, Number(first));
   }
 
-  async function run(action: () => Promise<unknown>, done: string) {
+  async function run<T>(action: () => Promise<T>, done: string): Promise<T | undefined> {
+    let result: T;
     try {
-      await action();
+      result = await action();
     } catch (err) {
       // El formulario ya muestra el error de validación; solo se gestiona la sesión caducada
       if (!isUnauthorized(err)) throw err;
@@ -65,6 +84,41 @@ export default function TransactionModal({
     onSaved();
     onClose();
     toast({ message: done });
+    return result;
+  }
+
+  /**
+   * Avisa si sumar `delta` al gasto de la categoría en el mes de `date` cruzó el 80% o el
+   * 100% de su presupuesto. Pide el resumen de ese mes (lo gastado ya incluye lo guardado);
+   * es un aviso de más, así que si el pedido falla no se muestra nada.
+   */
+  async function warnBudget(categoryId: number, date: string, delta: number) {
+    if (view !== "expenses" || !(delta > 0)) return;
+    const category = categories.find((c) => c.id === categoryId);
+    if (category?.budget == null) return;
+    const month = date.slice(0, 7);
+    let spent: number;
+    try {
+      const summary = await api.summary(month);
+      spent = Number(summary.by_category.find((r) => r.category_id === categoryId)?.total ?? 0);
+    } catch {
+      return;
+    }
+    const budget = Number(category.budget);
+    const level = crossedLevel(spent - delta, spent, budget);
+    if (!level) return;
+    const when =
+      month === currentMonth()
+        ? ""
+        : ` en ${formatMonth(month, { withYear: month.slice(0, 4) !== currentMonth().slice(0, 4) })}`;
+    const over = spent - budget;
+    const message =
+      level === "warning"
+        ? `Ya usaste el ${budgetPercent(spent, budget)}% del presupuesto de ${category.name}${when}: quedan ${formatMoney(budget - spent)}`
+        : over > 0.005
+          ? `Te pasaste del presupuesto de ${category.name}${when} por ${formatMoney(over)}`
+          : `Llegaste al tope del presupuesto de ${category.name}${when}`;
+    toast({ message, tone: level === "reached" ? "error" : "default", duration: 8000 });
   }
 
   return (

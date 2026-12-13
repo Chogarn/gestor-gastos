@@ -31,7 +31,7 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
 - **Gastos e ingresos** con categorías propias (separadas para gastos e ingresos, con su emoji, se pueden renombrar), búsqueda por texto y filtros por mes, categoría, rango de fechas y monto, edición y borrado con "Deshacer", y exportación a CSV para Excel de lo que muestra la lista.
 - **Resumen mensual**: balance con comparación contra el mes anterior (en los totales y en cada categoría), proyección a fin de mes, próximos vencimientos de los siguientes 30 días (recurrentes y cuotas), totales y desglose por categoría con gráfico circular.
 - **Evolución** de ingresos y gastos por día, semana, mes o año, con el detalle de cada punto al pasar el mouse; al pulsar un punto del gráfico se filtra ese mes.
-- **Presupuestos por categoría** con barra de progreso que pasa de verde a ámbar (80 %) y a rojo al superarse.
+- **Presupuestos por categoría** con barra de progreso que pasa de verde a ámbar (80 %) y a rojo al llegar al tope, y **alertas**: el Balance lista las categorías que ya usaron el 80 % o más, y al guardar un gasto que cruza el 80 % o el 100 % aparece un aviso ("Te pasaste del presupuesto de Ocio por 11,82 US$").
 - **Cuentas** (efectivo, banco, tarjeta, billetera virtual), cada una como una tarjeta del color de su tipo con su saldo, y **transferencias** entre ellas que no cuentan como gasto ni ingreso.
 - **Metas de ahorro** con anillo de progreso y cuánto ahorrar por mes para llegar a la fecha: con aportes y retiros propios o siguiendo el saldo de una cuenta.
 - **Movimientos recurrentes** (sueldo, alquiler, gimnasio, seguro anual…) semanales, mensuales o anuales, con fecha de inicio y de fin (o una cantidad de repeticiones), que se generan solos, con pausa y reanudación.
@@ -151,7 +151,7 @@ Variables del archivo `.env` (ver `.env.example`):
 
 - No hay verificación de email ni recuperación de contraseña (requieren enviar correos).
 - El límite de intentos de acceso es por cuenta, no por IP: el proxy de Next.js no reenvía la IP real del visitante.
-- Ideas pendientes: alertas de presupuesto, importar extractos bancarios en CSV, multimoneda con tipo de cambio, gastos compartidos, app instalable (PWA) y recuperación de contraseña por email.
+- Ideas pendientes: importar extractos bancarios en CSV, multimoneda con tipo de cambio, gastos compartidos, app instalable (PWA) y recuperación de contraseña por email.
 
 ## Licencia
 

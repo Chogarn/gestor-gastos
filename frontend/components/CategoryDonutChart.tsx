@@ -1,6 +1,7 @@
 import { Category, CategoryTotal } from "@/lib/api";
 import { PreviousTotals } from "@/lib/comparison";
 import { useFormatMoney } from "@/lib/user-context";
+import { budgetLevel, budgetPercent } from "@/lib/budget";
 import BudgetBar from "./BudgetBar";
 import MonthDelta from "./MonthDelta";
 import EmptyState, { emptyStateAction } from "./EmptyState";
@@ -239,10 +240,10 @@ export default function CategoryDonutChart({
                     <BudgetBar spent={a.amount} budget={budget} label={`Presupuesto de ${a.label}`} />
                     <p
                       className={`mt-1 text-xs tabular-nums ${
-                        a.amount > budget ? "text-red-600 dark:text-red-400" : "text-zinc-500 dark:text-zinc-400"
+                        budgetLevel(a.amount, budget) === "reached" ? "text-red-600 dark:text-red-400" : "text-zinc-500 dark:text-zinc-400"
                       }`}
                     >
-                      {Math.round((a.amount / budget) * 100)}% del presupuesto de {formatMoney(budget)}
+                      {budgetPercent(a.amount, budget)}% del presupuesto de {formatMoney(budget)}
                     </p>
                   </div>
                 )}

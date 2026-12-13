@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ApiError, Category, CategoryTotal, api, isUnauthorized } from "@/lib/api";
+import { budgetStatus } from "@/lib/budget";
 import { useFormatMoney } from "@/lib/user-context";
 import BudgetBar from "./BudgetBar";
 import CategoryLabel from "./CategoryLabel";
@@ -92,13 +93,27 @@ export default function BudgetsCard({ categories, byCategory, onChanged, onUnaut
                 )}
               </div>
               {budget != null && editingId !== c.id && (
-                <BudgetBar spent={spent} budget={budget} label={`Presupuesto de ${c.name}`} />
+                <>
+                  <BudgetBar spent={spent} budget={budget} label={`Presupuesto de ${c.name}`} />
+                  <BudgetStatusLine spent={spent} budget={budget} />
+                </>
               )}
             </li>
           );
         })}
       </ul>
     </section>
+  );
+}
+
+/** "Quedan …" / "85% usado · quedan …" / "Te pasaste por …" bajo la barra */
+function BudgetStatusLine({ spent, budget }: { spent: number; budget: number }) {
+  const formatMoney = useFormatMoney();
+  const status = budgetStatus(spent, budget, formatMoney);
+  return (
+    <p className={`mt-1 text-xs tabular-nums ${status.className} ${status.level === "ok" ? "" : "font-medium"}`}>
+      {status.text}
+    </p>
   );
 }
 

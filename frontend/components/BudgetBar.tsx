@@ -1,3 +1,5 @@
+import { budgetLevel } from "@/lib/budget";
+
 type Props = {
   spent: number;
   budget: number;
@@ -5,13 +7,14 @@ type Props = {
   label?: string;
 };
 
-/** Barra fina de progreso de un presupuesto: verde hasta el 80%, ámbar hasta el 100%,
- * roja al superarlo — mismo criterio en todos los lugares que la usan (`BudgetsCard.tsx`,
- * la pestaña "Presupuestos"; `CategoryDonutChart.tsx`, la pestaña "Gráfico"). */
+/** Barra fina de progreso de un presupuesto: verde por debajo del 80%, ámbar desde el 80%
+ * y roja desde el 100% (`budgetLevel` en `lib/budget.ts`) — mismo criterio en todos los lugares que la usan (`BudgetsCard.tsx`,
+ * la pestaña "Presupuestos"; `CategoryDonutChart.tsx`, la pestaña "Gráfico"; `BudgetAlerts.tsx`,
+ * el Balance). */
 export default function BudgetBar({ spent, budget, label }: Props) {
   const pct = Math.min((spent / budget) * 100, 100);
-  const over = spent > budget;
-  const color = over ? "bg-red-500" : pct >= 80 ? "bg-amber-500" : "bg-emerald-500";
+  const level = budgetLevel(spent, budget);
+  const color = level === "reached" ? "bg-red-500" : level === "warning" ? "bg-amber-500" : "bg-emerald-500";
   return (
     <div
       role="progressbar"
