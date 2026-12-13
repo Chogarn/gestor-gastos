@@ -1,9 +1,9 @@
 from datetime import date, timedelta
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 
 from .. import db
-from ..accounts import resolve_account
+from ..accounts import check_rate_available, resolve_account
 from ..auth import current_user_id, get_owned_or_404, require_login
 from ..installments import installment_amounts, installment_date
 from ..models import (
@@ -15,6 +15,7 @@ from ..models import (
     InstallmentPlan,
     RecurringTransaction,
 )
+from ..rates import movement_rate, to_base
 from ..recurring import generate_for_template
 from ..schedule import default_start, occurrences_between
 from ..schemas import ValidationError, validate_recurring
@@ -60,6 +61,13 @@ def list_recurring():
     return jsonify(items)
 
 
+def _base(amount, account):
+    """Equivalente estimado en la moneda principal, con la cotización de hoy (todavía no se
+    sabe la del día del vencimiento); None si no hay cotización."""
+    rate = movement_rate(date.today(), account, g.user)
+    return str(to_base(amount, rate)) if rate is not None else None
+
+
 @bp.get("/recurring/upcoming")
 def upcoming():
     """Próximos vencimientos de hoy a `days` días (inclusive): repeticiones de las
@@ -89,6 +97,8 @@ def upcoming():
                     "kind": template.kind,
                     "description": template.description,
                     "amount": str(template.amount),
+                    "currency": template.account.currency,
+                    "base_amount": _base(template.amount, template.account),
                     "date": day.isoformat(),
                     "category": template.category.name,
                     "account": template.account.name,
@@ -110,6 +120,8 @@ def upcoming():
                         "kind": EXPENSE,
                         "description": plan.description,
                         "amount": str(amounts[number - 1]),
+                        "currency": plan.account.currency,
+                        "base_amount": _base(amounts[number - 1], plan.account),
                         "date": day.isoformat(),
                         "category": plan.category.name,
                         "account": plan.account.name,
@@ -126,6 +138,7 @@ def create_recurring():
     fields = validate_recurring(request.get_json(silent=True))
     _check_category(fields["category_id"], fields["kind"])
     fields["account_id"] = resolve_account(fields["account_id"])
+    check_rate_available(fields["account_id"])
     if fields["start_date"] is None:
         fields["start_date"] = default_start(fields["frequency"], date.today())
     _check_end(fields)
@@ -143,6 +156,7 @@ def update_recurring(recurring_id):
     fields = validate_recurring(request.get_json(silent=True))
     _check_category(fields["category_id"], fields["kind"])
     fields["account_id"] = resolve_account(fields["account_id"])
+    check_rate_available(fields["account_id"])
     if fields["start_date"] is None:  # sin inicio en el cuerpo: se queda con el que tenía
         fields["start_date"] = template.start_date
     _check_end(fields)

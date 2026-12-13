@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ApiError, Profile, api, isUnauthorized } from "@/lib/api";
-import { CURRENCIES } from "@/lib/currencies";
+import { ApiError, DollarType, Profile, api, isUnauthorized } from "@/lib/api";
+import { CURRENCIES, DOLLAR_TYPES } from "@/lib/currencies";
 import { useUser } from "@/lib/user-context";
 import PasswordInput from "./PasswordInput";
 import { Loading, Skeleton } from "./Skeleton";
@@ -113,11 +113,12 @@ function NameForm({
     const data = new FormData(e.currentTarget);
     const name = String(data.get("name"));
     const currency = String(data.get("currency"));
+    const dollarRate = String(data.get("dollar_rate")) as DollarType;
     setSaving(true);
     setError("");
     setSaved(false);
     try {
-      onSaved(await api.updateProfile(name, currency));
+      onSaved(await api.updateProfile({ name, currency, dollar_rate: dollarRate }));
       setSaved(true);
     } catch (err) {
       if (isUnauthorized(err)) return onUnauthorized();
@@ -153,7 +154,7 @@ function NameForm({
           />
         </label>
         <label className="block text-sm">
-          Moneda
+          Moneda principal
           <select
             name="currency"
             defaultValue={profile.currency}
@@ -167,7 +168,28 @@ function NameForm({
             ))}
           </select>
           <span className="mt-1 block text-xs text-zinc-500">
-            Solo cambia cómo se muestran los montos; no convierte los que ya cargaste.
+            En la que se suman los totales, presupuestos y gráficos. Las cuentas pueden estar en
+            otra moneda (se elige al crearlas); si todas están en esta, cambiarla solo cambia
+            cómo se muestran los montos, sin convertirlos.
+          </span>
+        </label>
+        <label className="block text-sm">
+          Dólar para los pesos argentinos
+          <select
+            name="dollar_rate"
+            defaultValue={profile.dollar_rate}
+            onChange={() => setSaved(false)}
+            className={`${inputClass} mt-1`}
+          >
+            {DOLLAR_TYPES.map((d) => (
+              <option key={d.value} value={d.value}>
+                {d.label}
+              </option>
+            ))}
+          </select>
+          <span className="mt-1 block text-xs text-zinc-500">
+            Qué cotización se usa al convertir entre pesos argentinos y otras monedas (precio de
+            venta, de argentinadatos.com). Los movimientos ya cargados conservan la suya.
           </span>
         </label>
         {error && (

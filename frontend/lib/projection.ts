@@ -79,7 +79,7 @@ export function projectMonth({
 
   const variable = recent
     .filter((t) => t.date >= from && t.date <= today && !t.recurring_id && !t.installment)
-    .reduce((sum, t) => sum + Number(t.amount), 0);
+    .reduce((sum, t) => sum + Number(t.base_amount), 0); // moneda principal, como /summary
   const dailyAverage = variable / historyDays;
 
   const daysInMonth = new Date(todayDate.getFullYear(), todayDate.getMonth() + 1, 0).getDate();

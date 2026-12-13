@@ -7,7 +7,9 @@ importación:
 - Separador `;` y coma decimal: es lo que espera Excel con configuración regional en
   español (con `,` como separador pondría toda la fila en una sola columna).
 - Montos sin símbolo ni separador de miles (`42350,50`), para que Excel los tome como
-  números y se puedan sumar; la moneda va en el título de la columna.
+  números y se puedan sumar; la moneda va en el título de la columna. La columna "Monto"
+  está en la moneda principal (lo que se suma en los totales); al final van el monto
+  original y su moneda, que difieren en los movimientos de cuentas en otra moneda.
 - Fechas `dd/mm/aaaa`, que Excel en español reconoce como fecha.
 
 Usa los mismos filtros que el listado (`filtered_transactions`), pero sin límite de filas.
@@ -71,7 +73,16 @@ def transactions_csv(model, kind, args):
     out.write("﻿")
     writer = csv.writer(out, delimiter=";", lineterminator="\r\n")
     writer.writerow(
-        ["Fecha", "Descripción", "Categoría", "Cuenta", f"Monto ({g.user.currency})", "Detalle"]
+        [
+            "Fecha",
+            "Descripción",
+            "Categoría",
+            "Cuenta",
+            f"Monto ({g.user.currency})",
+            "Detalle",
+            "Monto original",
+            "Moneda",
+        ]
     )
     for row in rows:
         writer.writerow(
@@ -80,8 +91,10 @@ def transactions_csv(model, kind, args):
                 _safe_text(row.description),
                 _safe_text(row.category.name),
                 _safe_text(row.account.name),
-                _amount(row.amount),
+                _amount(row.base_amount),
                 _detail(row),
+                _amount(row.amount),
+                row.account.currency,
             ]
         )
 

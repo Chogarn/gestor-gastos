@@ -86,7 +86,7 @@ export default function ContributionModal({
 
   async function remove(row: GoalContribution) {
     const what = Number(row.amount) < 0 ? "el retiro" : "el aporte";
-    if (!(await confirm({ title: `¿Borrar ${what} de ${formatMoney(Math.abs(Number(row.amount)))}?` }))) {
+    if (!(await confirm({ title: `¿Borrar ${what} de ${formatMoney(Math.abs(Number(row.amount)), goal.currency)}?` }))) {
       return;
     }
     try {
@@ -110,8 +110,8 @@ export default function ContributionModal({
       onClose={onClose}
     >
       <p className="mb-3 text-sm text-zinc-500">
-        Ahorrado: <span className="font-medium tabular-nums">{formatMoney(saved)}</span> de{" "}
-        <span className="tabular-nums">{formatMoney(goal.target_amount)}</span>
+        Ahorrado: <span className="font-medium tabular-nums">{formatMoney(saved, goal.currency)}</span> de{" "}
+        <span className="tabular-nums">{formatMoney(goal.target_amount, goal.currency)}</span>
       </p>
       <form onSubmit={handleSubmit} className="grid gap-3 sm:grid-cols-2">
         <input
@@ -183,7 +183,7 @@ export default function ContributionModal({
                     }`}
                   >
                     {amount < 0 ? "−" : "+"}
-                    {formatMoney(Math.abs(amount))}
+                    {formatMoney(Math.abs(amount), goal.currency)}
                   </span>
                   <button
                     onClick={() => remove(row)}

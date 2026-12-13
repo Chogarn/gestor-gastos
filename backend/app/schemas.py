@@ -3,7 +3,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from .models import ACCOUNT_KINDS
+from .models import ACCOUNT_KINDS, DOLLAR_TYPES
 from .schedule import FREQUENCIES, MONTHLY, WEEKLY, YEARLY
 
 
@@ -84,8 +84,33 @@ def _validate_account_id(data, errors):
     return account_id
 
 
+MAX_RATE = Decimal("1000000000")
+
+
+def validate_rate(data, errors, field="exchange_rate"):
+    """Cotización opcional (cuánto vale 1 unidad de la moneda de la cuenta en la moneda
+    principal): positiva, hasta 10 decimales. None si no vino: la ruta la busca sola."""
+    raw = data.get(field)
+    if raw in (None, "") or isinstance(raw, bool):
+        if isinstance(raw, bool):
+            errors[field] = "Debe ser un número mayor que 0"
+        return None
+    try:
+        rate = Decimal(str(raw))
+        if not rate.is_finite() or rate <= 0 or rate > MAX_RATE:
+            raise InvalidOperation
+        rate = rate.quantize(Decimal("0.0000000001"))
+        if rate <= 0:
+            raise InvalidOperation
+        return rate
+    except (InvalidOperation, ValueError):
+        errors[field] = "Debe ser un número mayor que 0"
+        return None
+
+
 def validate_transaction(data):
-    """Valida un gasto o un ingreso (mismos campos) y devuelve los valores ya convertidos."""
+    """Valida un gasto o un ingreso (mismos campos) y devuelve los valores ya convertidos.
+    `exchange_rate` es opcional y solo importa si la cuenta está en otra moneda."""
     errors = {}
     data = data or {}
     fields = _validate_common(data, errors)
@@ -94,10 +119,16 @@ def validate_transaction(data):
     if not _is_id(category_id):
         errors["category_id"] = "Debe ser un id de categoría"
     account_id = _validate_account_id(data, errors)
+    exchange_rate = validate_rate(data, errors)
 
     if errors:
         raise ValidationError(errors)
-    return {**fields, "category_id": category_id, "account_id": account_id}
+    return {
+        **fields,
+        "category_id": category_id,
+        "account_id": account_id,
+        "exchange_rate": exchange_rate,
+    }
 
 
 MIN_PASSWORD = 8
@@ -138,10 +169,11 @@ CURRENCIES = {"USD", "EUR", "ARS", "UYU", "MXN", "CLP", "COP", "PEN", "BRL", "GB
 
 
 def validate_profile(data):
-    """Nombre para mostrar (opcional, vacío = sin nombre) y moneda de la app.
+    """Nombre para mostrar (opcional, vacío = sin nombre), moneda principal y dólar para
+    convertir pesos argentinos.
 
-    `currency` es opcional en el body: si no viene, se deja como estaba (para no
-    romper un PATCH que solo mande `name`, como ya podía hacerse).
+    `currency` y `dollar_rate` son opcionales en el body: si no vienen, se dejan como
+    estaban (para no romper un PATCH que solo mande `name`, como ya podía hacerse).
     """
     data = data or {}
     name = (data.get("name") or "").strip()
@@ -154,6 +186,10 @@ def validate_profile(data):
         if currency not in CURRENCIES:
             raise ValidationError({"currency": "Moneda no soportada"})
         result["currency"] = currency
+    if "dollar_rate" in data:
+        if data.get("dollar_rate") not in DOLLAR_TYPES:
+            raise ValidationError({"dollar_rate": "Tipo de dólar no válido"})
+        result["dollar_rate"] = data["dollar_rate"]
     return result
 
 
@@ -332,8 +368,10 @@ def _parse_money(raw, allow_negative):
         return None
 
 
-def validate_account(data, partial=False):
-    """Cuenta: nombre, tipo y saldo inicial (puede ser negativo: una tarjeta con deuda).
+def validate_account(data, partial=False, currencies=()):
+    """Cuenta: nombre, tipo, moneda y saldo inicial (puede ser negativo: una tarjeta con
+    deuda). `currencies`: las monedas permitidas (las de ACCOUNT_CURRENCIES más la
+    principal del usuario); al crear, sin `currency` se usa la primera (la principal).
 
     Con `partial=True` (edición) cada campo es opcional y solo se devuelve lo que vino.
     """
@@ -353,6 +391,12 @@ def validate_account(data, partial=False):
             errors["kind"] = "Tipo de cuenta no válido"
         result["kind"] = kind
 
+    if not partial or "currency" in data:
+        currency = str(data.get("currency") or (currencies[0] if currencies else "")).upper()
+        if currency not in currencies:
+            errors["currency"] = "Moneda no disponible para cuentas"
+        result["currency"] = currency
+
     if not partial or "initial_balance" in data:
         raw = data.get("initial_balance", 0)
         balance = None if raw is None or isinstance(raw, bool) else _parse_money(raw, True)
@@ -366,10 +410,18 @@ def validate_account(data, partial=False):
 
 
 def validate_transfer(data):
-    """Transferencia entre dos cuentas distintas; la descripción es opcional."""
+    """Transferencia entre dos cuentas distintas; la descripción es opcional. `to_amount`
+    (lo que entra en la de destino) solo importa si las cuentas son de monedas distintas:
+    si falta, la ruta lo calcula con la cotización del día."""
     data = data or {}
     errors = {}
     amount = _validate_amount(data, errors)
+    to_amount = None
+    if data.get("to_amount") not in (None, ""):
+        to_errors = {}
+        to_amount = _validate_amount({"amount": data.get("to_amount")}, to_errors)
+        if to_errors:
+            errors["to_amount"] = to_errors["amount"]
 
     description = str(data.get("description") or "").strip() or "Transferencia"
     if len(description) > 200:
@@ -393,6 +445,7 @@ def validate_transfer(data):
         raise ValidationError(errors)
     return {
         "amount": amount,
+        "to_amount": to_amount,
         "description": description,
         "date": day,
         "from_account_id": from_id,

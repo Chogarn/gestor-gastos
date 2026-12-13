@@ -11,7 +11,8 @@ from datetime import date
 from decimal import ROUND_DOWN, Decimal
 
 from . import db
-from .models import Expense, InstallmentPlan
+from .models import Expense, InstallmentPlan, User
+from .rates import movement_rate, to_base
 
 
 def installment_amounts(total, count):
@@ -46,18 +47,27 @@ def generate_for_plan(plan, today=None):
     """Genera (sin commit) las cuotas que ya vencieron y faltan, hasta el mes actual inclusive
     (la cuota de este mes aparece aunque su día todavía no haya llegado, como las recurrentes).
 
+    En una cuenta en otra moneda cada cuota se convierte con la cotización de su fecha; si
+    no hay, se corta y se retoma en el próximo chequeo (igual que las recurrentes).
+
     `today` es solo para tests: por defecto usa la fecha real.
     """
     current_month = (today or date.today()).replace(day=1)
     amounts = installment_amounts(plan.total_amount, plan.installments)
+    user = db.session.get(User, plan.user_id)
     for number in range(generated_count(plan) + 1, plan.installments + 1):
         day = installment_date(plan.first_date, number)
         if day.replace(day=1) > current_month:
+            break
+        rate = movement_rate(day, plan.account, user)
+        if rate is None:
             break
         db.session.add(
             Expense(
                 user_id=plan.user_id,
                 amount=amounts[number - 1],
+                exchange_rate=rate,
+                base_amount=to_base(amounts[number - 1], rate),
                 description=plan.description,
                 date=day,
                 category_id=plan.category_id,

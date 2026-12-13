@@ -4,6 +4,8 @@ import { useUser } from "@/lib/user-context";
 
 type Props = {
   value: string | number;
+  /** Por defecto, la moneda principal del usuario */
+  currency?: string;
   className?: string;
 };
 
@@ -12,10 +14,11 @@ type Props = {
  * completo y los decimales y la moneda más chicos y atenuados — **1.280**,65 US$ — para
  * leer de un vistazo cuánto es. Mismo formato que `formatMoney` (de ahí salen las partes),
  * así que se ve igual que el resto de los importes salvo por el tamaño. Usa la moneda del
- * perfil, como `useFormatMoney`: solo va dentro de las páginas con sesión.
+ * perfil (o `currency`), como `useFormatMoney`: solo va dentro de las páginas con sesión.
  */
-export default function Money({ value, className = "" }: Props) {
-  const { currency } = useUser().user;
+export default function Money({ value, currency: override, className = "" }: Props) {
+  const { user } = useUser();
+  const currency = override ?? user.currency;
   const parts = new Intl.NumberFormat("es", {
     style: "currency",
     currency,

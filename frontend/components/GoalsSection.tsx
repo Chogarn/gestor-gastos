@@ -134,17 +134,17 @@ export default function GoalsSection({
                   />
                   <div className="min-w-0 text-sm tabular-nums">
                     <p>
-                      <span className="text-lg font-semibold">{formatMoney(saved)}</span>{" "}
-                      <span className="text-zinc-500">de {formatMoney(goal.target_amount)}</span>
+                      <span className="text-lg font-semibold">{formatMoney(saved, goal.currency)}</span>{" "}
+                      <span className="text-zinc-500">de {formatMoney(goal.target_amount, goal.currency)}</span>
                     </p>
                     {!goal.completed && (
                       <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                        Faltan {formatMoney(goal.remaining)}
+                        Faltan {formatMoney(goal.remaining, goal.currency)}
                       </p>
                     )}
                     {goal.monthly_needed && (
                       <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                        Ahorra {formatMoney(goal.monthly_needed)} por mes para llegar
+                        Ahorra {formatMoney(goal.monthly_needed, goal.currency)} por mes para llegar
                       </p>
                     )}
                   </div>

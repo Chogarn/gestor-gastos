@@ -19,7 +19,9 @@ const inputClass =
   "rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700";
 
 /** Pasar plata de una cuenta a otra (sacar del cajero, pagar la tarjeta...). No es un gasto
- * ni un ingreso: solo cambia el saldo de las dos cuentas. */
+ * ni un ingreso: solo cambia el saldo de las dos cuentas. Entre cuentas de monedas distintas
+ * (comprar dólares) pide además cuánto entra; vacío, el backend lo calcula con la cotización
+ * del día. */
 export default function TransferModal({
   accounts,
   editing,
@@ -29,6 +31,11 @@ export default function TransferModal({
 }: Props) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [fromId, setFromId] = useState(editing?.from_account_id ?? accounts[0]?.id);
+  const [toId, setToId] = useState(editing?.to_account_id ?? accounts[1]?.id);
+  const fromCurrency = accounts.find((a) => a.id === fromId)?.currency;
+  const toCurrency = accounts.find((a) => a.id === toId)?.currency;
+  const crossCurrency = fromCurrency !== toCurrency;
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -39,6 +46,7 @@ export default function TransferModal({
       amount: String(data.get("amount")),
       date: String(data.get("date")),
       description: String(data.get("description") ?? ""),
+      to_amount: crossCurrency ? String(data.get("to_amount") || "") || undefined : undefined,
     };
     if (input.from_account_id === input.to_account_id) {
       setError("Elige dos cuentas distintas");
@@ -59,9 +67,10 @@ export default function TransferModal({
     onClose();
   }
 
+  const mixed = accounts.some((a) => a.currency !== accounts[0]?.currency);
   const options = accounts.map((a) => (
     <option key={a.id} value={a.id}>
-      {a.name}
+      {mixed ? `${a.name} (${a.currency})` : a.name}
     </option>
   ));
 
@@ -73,6 +82,7 @@ export default function TransferModal({
           <select
             name="from_account_id"
             defaultValue={editing?.from_account_id ?? accounts[0]?.id}
+            onChange={(e) => setFromId(Number(e.target.value))}
             className={inputClass}
           >
             {options}
@@ -83,6 +93,7 @@ export default function TransferModal({
           <select
             name="to_account_id"
             defaultValue={editing?.to_account_id ?? accounts[1]?.id}
+            onChange={(e) => setToId(Number(e.target.value))}
             className={inputClass}
           >
             {options}
@@ -94,8 +105,8 @@ export default function TransferModal({
           inputMode="decimal"
           step="0.01"
           min="0.01"
-          placeholder="Monto"
-          aria-label="Monto"
+          placeholder={crossCurrency ? `Monto que sale (${fromCurrency})` : "Monto"}
+          aria-label={crossCurrency ? `Monto que sale, en ${fromCurrency}` : "Monto"}
           required
           defaultValue={editing?.amount}
           className={inputClass}
@@ -116,6 +127,29 @@ export default function TransferModal({
           defaultValue={editing?.description}
           className={`${inputClass} sm:col-span-2`}
         />
+
+        {crossCurrency && (
+          <label className="grid gap-1 text-sm sm:col-span-2">
+            Monto que entra ({toCurrency})
+            <input
+              name="to_amount"
+              type="number"
+              inputMode="decimal"
+              step="0.01"
+              min="0.01"
+              // Al editar, lo que había entrado si sigue siendo el mismo par de monedas
+              defaultValue={
+                editing && editing.from_currency === fromCurrency && editing.to_currency === toCurrency
+                  ? editing.to_amount
+                  : undefined
+              }
+              className={inputClass}
+            />
+            <span className="text-xs text-zinc-500">
+              Lo que te acreditaron. Si lo dejas vacío, se calcula con la cotización del día.
+            </span>
+          </label>
+        )}
 
         {error && (
           <p role="alert" className="text-sm text-red-600 sm:col-span-2">

@@ -280,6 +280,8 @@ def test_upcoming_lists_recurring_and_installments_in_window(client):
             "kind": "expense",
             "description": "Heladera",
             "amount": "100.00",
+            "currency": "USD",
+            "base_amount": "100.00",
             "date": TODAY.isoformat(),
             "category": "Hogar",
             "account": fridge[0]["account"],

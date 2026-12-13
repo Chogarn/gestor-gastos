@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify, request
 
 from .. import db
-from ..accounts import resolve_account
+from ..accounts import check_rate_available, resolve_account
 from ..auth import current_user_id, get_owned_or_404, require_login
 from ..installments import generate_for_plan
 from ..models import EXPENSE, Category, Expense, InstallmentPlan
@@ -26,6 +26,7 @@ def _validated_fields():
     fields = validate_installment_plan(request.get_json(silent=True))
     _check_category(fields["category_id"])
     fields["account_id"] = resolve_account(fields["account_id"])
+    check_rate_available(fields["account_id"])
     return fields
 
 

@@ -1,11 +1,15 @@
 """Cuentas: cuenta por defecto, validación de pertenencia y cálculo de saldos."""
 
 from collections import defaultdict
+from datetime import date
 from decimal import Decimal
+
+from flask import g
 
 from . import db
 from .auth import current_user_id
 from .models import (
+    ACCOUNT_CURRENCIES,
     DEFAULT_ACCOUNT_NAME,
     Account,
     Expense,
@@ -14,14 +18,57 @@ from .models import (
     RecurringTransaction,
     SavingsGoal,
     Transfer,
+    User,
 )
+from .rates import movement_rate, to_base
 from .schemas import ValidationError
 
 
 def seed_account(user_id):
     """Crea la cuenta por defecto si el usuario no tiene ninguna (no hace commit)."""
     if not Account.query.filter_by(user_id=user_id).first():
-        db.session.add(Account(user_id=user_id, name=DEFAULT_ACCOUNT_NAME, kind="other"))
+        user = db.session.get(User, user_id)
+        db.session.add(
+            Account(user_id=user_id, name=DEFAULT_ACCOUNT_NAME, kind="other", currency=user.currency)
+        )
+
+
+def account_currencies(user):
+    """Monedas en que puede estar una cuenta: la principal del usuario primero (la que se
+    usa por defecto) y después las de ACCOUNT_CURRENCIES."""
+    return (user.currency, *(c for c in ACCOUNT_CURRENCIES if c != user.currency))
+
+
+def apply_conversion(fields):
+    """Completa `exchange_rate` y `base_amount` de un gasto o ingreso ya validado (con su
+    `account_id` resuelto): en la moneda principal la cotización es 1; si no, la que vino en
+    el body o, si no vino, la del día del movimiento (400 si no se puede obtener)."""
+    account = db.session.get(Account, fields["account_id"])
+    if account.currency == g.user.currency:
+        rate = Decimal(1)
+    else:
+        rate = fields.get("exchange_rate") or movement_rate(fields["date"], account, g.user)
+        if rate is None:
+            raise ValidationError(
+                {"exchange_rate": "No se pudo obtener la cotización de ese día: cárgala a mano"}
+            )
+    fields["exchange_rate"] = rate
+    fields["base_amount"] = to_base(fields["amount"], rate)
+    return fields
+
+
+def check_rate_available(account_id):
+    """Para plantillas recurrentes y compras en cuotas en una cuenta en otra moneda: sus
+    movimientos se generan después, solos, con la cotización de cada fecha. Exige que hoy
+    haya alguna (así queda una de respaldo guardada si después la API no responde)."""
+    account = db.session.get(Account, account_id)
+    if movement_rate(date.today(), account, g.user) is None:
+        raise ValidationError(
+            {
+                "account_id": f"No se pudo obtener la cotización de {account.currency}: "
+                "prueba de nuevo más tarde"
+            }
+        )
 
 
 def default_account(user_id):
@@ -65,9 +112,21 @@ def account_balances(user_id):
 
     add(Income.account_id, Income.amount, 1, Income)
     add(Expense.account_id, Expense.amount, -1, Expense)
-    add(Transfer.to_account_id, Transfer.amount, 1, Transfer)
+    # Lo que entra en la de destino: `to_amount` si eran de monedas distintas
+    add(Transfer.to_account_id, db.func.coalesce(Transfer.to_amount, Transfer.amount), 1, Transfer)
     add(Transfer.from_account_id, Transfer.amount, -1, Transfer)
     return balances
+
+
+def base_balances(accounts, balances, user):
+    """{account_id: saldo en la moneda principal} con la cotización de hoy; None en las
+    cuentas cuya cotización no se pudo obtener."""
+    today = date.today()
+    result = {}
+    for account in accounts:
+        rate = movement_rate(today, account, user)
+        result[account.id] = to_base(balances[account.id], rate) if rate is not None else None
+    return result
 
 
 def account_in_use(account):

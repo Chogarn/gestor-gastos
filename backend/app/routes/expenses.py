@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify, request
 
 from .. import db
-from ..accounts import resolve_account
+from ..accounts import apply_conversion, resolve_account
 from ..auth import current_user_id, get_owned_or_404, require_login
 from ..export import transactions_csv
 from ..filters import filtered_transactions
@@ -40,6 +40,7 @@ def create_expense():
     fields = validate_transaction(request.get_json(silent=True))
     _check_category(fields["category_id"])
     fields["account_id"] = resolve_account(fields["account_id"])
+    apply_conversion(fields)
     expense = Expense(user_id=current_user_id(), **fields)
     db.session.add(expense)
     db.session.commit()
@@ -52,6 +53,8 @@ def update_expense(expense_id):
     fields = validate_transaction(request.get_json(silent=True))
     _check_category(fields["category_id"])
     fields["account_id"] = resolve_account(fields["account_id"])
+    # Sin `exchange_rate` en el body se vuelve a buscar la del día (pudo cambiar la fecha)
+    apply_conversion(fields)
     for key, value in fields.items():
         setattr(expense, key, value)
     db.session.commit()

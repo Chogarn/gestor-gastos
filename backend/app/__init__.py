@@ -24,6 +24,8 @@ def create_app(config=None):
         SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "").lower() == "true",
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),
         RATELIMIT_STORAGE_URI="memory://",
+        # Pedir cotizaciones a las APIs públicas (app/rates.py); los tests lo apagan
+        EXCHANGE_RATES_ONLINE=os.environ.get("EXCHANGE_RATES_ONLINE", "true").lower() != "false",
     )
     if config:
         app.config.update(config)
@@ -49,6 +51,7 @@ def create_app(config=None):
     from .routes.incomes import bp as incomes_bp
     from .routes.installments import bp as installments_bp
     from .routes.profile import bp as profile_bp
+    from .routes.rates import bp as rates_bp
     from .routes.recurring import bp as recurring_bp
     from .routes.summary import bp as summary_bp
 
@@ -61,6 +64,7 @@ def create_app(config=None):
         incomes_bp,
         installments_bp,
         profile_bp,
+        rates_bp,
         recurring_bp,
         summary_bp,
     ):

@@ -12,7 +12,7 @@ import { useAccounts } from "@/lib/accounts";
 import { budgetPercent, crossedLevel } from "@/lib/budget";
 import { currentMonth, formatMonth } from "@/lib/dates";
 import { splitInstallments } from "@/lib/installments";
-import { useFormatMoney } from "@/lib/user-context";
+import { useFormatMoney, useUser } from "@/lib/user-context";
 import { VIEWS, View } from "@/lib/views";
 import { useToast } from "./Feedback";
 import Modal from "./Modal";
@@ -46,6 +46,7 @@ export default function TransactionModal({
   const accounts = useAccounts();
   const toast = useToast();
   const formatMoney = useFormatMoney();
+  const { user } = useUser();
   const noun = config.noun.charAt(0).toUpperCase() + config.noun.slice(1);
 
   async function save(data: TransactionInput) {
@@ -60,15 +61,19 @@ export default function TransactionModal({
       editing != null &&
       editing.category_id === saved.category_id &&
       editing.date.slice(0, 7) === saved.date.slice(0, 7);
-    const delta = Number(saved.amount) - (sameBucket ? Number(editing.amount) : 0);
+    // En la moneda principal, que es en la que están los presupuestos
+    const delta = Number(saved.base_amount) - (sameBucket ? Number(editing.base_amount) : 0);
     await warnBudget(saved.category_id, saved.date, delta);
   }
 
   async function saveInstallments(data: InstallmentPlanInput) {
     const saved = await run(() => api.installments.create(data), "Compra en cuotas agregada");
-    // Solo la 1.ª cuota cae en el mes de la compra (las demás no existen todavía)
+    // Solo la 1.ª cuota cae en el mes de la compra (las demás no existen todavía). En una
+    // cuenta en otra moneda no se avisa: el monto de la cuota no está en la principal
     const first = splitInstallments(data.total_amount, data.installments)?.[0];
-    if (saved && first) await warnBudget(data.category_id, data.first_date, Number(first));
+    if (saved && first && saved.currency === user.currency) {
+      await warnBudget(data.category_id, data.first_date, Number(first));
+    }
   }
 
   async function run<T>(action: () => Promise<T>, done: string): Promise<T | undefined> {

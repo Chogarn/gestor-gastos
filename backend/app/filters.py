@@ -54,7 +54,8 @@ def filtered_transactions(model, args):
     - `q=texto`: busca en la descripción y en el nombre de la categoría, sin distinguir
       mayúsculas (no ignora tildes: "panaderia" no encuentra "Panadería")
     - `date_from`/`date_to=YYYY-MM-DD`: rango de fechas, ambos extremos incluidos
-    - `min_amount`/`max_amount`: rango de montos, ambos extremos incluidos
+    - `min_amount`/`max_amount`: rango de montos en la moneda principal (`base_amount`,
+      lo mismo que se suma en los totales), ambos extremos incluidos
 
     Valida todo antes de armar la query y junta los errores (400 con todos a la vez).
     Ordena de más reciente a más antiguo.
@@ -104,9 +105,9 @@ def filtered_transactions(model, args):
     if date_to:
         query = query.filter(model.date <= date_to)
     if min_amount is not None:
-        query = query.filter(model.amount >= min_amount)
+        query = query.filter(model.base_amount >= min_amount)
     if max_amount is not None:
-        query = query.filter(model.amount <= max_amount)
+        query = query.filter(model.base_amount <= max_amount)
 
     query = query.order_by(model.date.desc(), model.id.desc())
     if limit:

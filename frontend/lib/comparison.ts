@@ -31,7 +31,7 @@ export function previousTotals(month: string, items: Transaction[]): PreviousTot
   const byCategory = new Map<number, number>();
   for (const t of items) {
     if (cutoff != null && Number(t.date.slice(8, 10)) > cutoff) continue;
-    const amount = Number(t.amount);
+    const amount = Number(t.base_amount); // en la moneda principal, como /summary
     total += amount;
     byCategory.set(t.category_id, (byCategory.get(t.category_id) ?? 0) + amount);
   }

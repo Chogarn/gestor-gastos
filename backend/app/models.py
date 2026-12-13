@@ -10,6 +10,21 @@ KINDS = (EXPENSE, INCOME)
 
 DEFAULT_CURRENCY = "USD"
 
+# Monedas en las que puede estar una cuenta, además de la moneda principal del usuario
+# (sea cual sea). Las cotizaciones entre ellas se obtienen solas (ver app/rates.py).
+ACCOUNT_CURRENCIES = ("EUR", "USD", "ARS")
+
+# Qué dólar se usa para convertir entre pesos argentinos y dólares (nombres de
+# argentinadatos.com; "bolsa" es el MEP). Se elige en el perfil.
+DOLLAR_TYPES = ("blue", "oficial", "bolsa", "tarjeta")
+DEFAULT_DOLLAR_TYPE = "blue"
+
+
+def _amount_as_base(context):
+    """Valor por defecto de `base_amount`: el mismo monto (movimiento en la moneda principal).
+    Las rutas y la generación lo ponen siempre; esto cubre los inserts que no lo hacen."""
+    return context.get_current_parameters()["amount"]
+
 # Tipos de cuenta: solo cambian el ícono/agrupación en la interfaz, no cómo se calcula el
 # saldo (una tarjeta de crédito es una cuenta más; su saldo negativo es lo que se debe).
 ACCOUNT_KINDS = ("cash", "bank", "card", "wallet", "other")
@@ -22,9 +37,14 @@ class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     email = db.Column(db.String(254), nullable=False, unique=True)
     name = db.Column(db.String(80))  # nombre para mostrar, opcional
-    # Código ISO 4217 (3 letras): solo cambia cómo se muestran los montos, no los convierte.
+    # Moneda principal (ISO 4217): en la que se suman resúmenes, presupuestos y gráficos.
+    # Los movimientos de cuentas en otra moneda guardan su equivalente en esta.
     currency = db.Column(
         db.String(3), nullable=False, default=DEFAULT_CURRENCY, server_default=DEFAULT_CURRENCY
+    )
+    # Dólar para convertir entre pesos argentinos y dólares (ver DOLLAR_TYPES)
+    dollar_rate = db.Column(
+        db.String(10), nullable=False, default=DEFAULT_DOLLAR_TYPE, server_default=DEFAULT_DOLLAR_TYPE
     )
     password_hash = db.Column(db.String(255), nullable=False)
     # Va dentro de la cookie de sesión; cerrar sesión lo incrementa y así invalida las
@@ -40,6 +60,7 @@ class User(db.Model):
             "email": self.email,
             "name": self.name,
             "currency": self.currency,
+            "dollar_rate": self.dollar_rate,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 
@@ -92,19 +113,26 @@ class Account(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), index=True)
     name = db.Column(db.String(50), nullable=False)
     kind = db.Column(db.String(10), nullable=False, default="other", server_default="other")
+    # Moneda de la cuenta: la de todos sus movimientos, su saldo inicial y su saldo
+    currency = db.Column(db.String(3), nullable=False, default=DEFAULT_CURRENCY)
     # Lo que había en la cuenta antes del primer movimiento cargado en la app
     initial_balance = db.Column(db.Numeric(12, 2), nullable=False, default=0, server_default="0")
     created_at = db.Column(
         db.DateTime(timezone=True), nullable=False, server_default=db.func.now()
     )
 
-    def to_dict(self, balance=None):
+    def to_dict(self, balance=None, base_balance=None):
+        """`base_balance`: el saldo convertido a la moneda principal con la cotización de hoy
+        (lo calcula la ruta; None si no hay cotización)."""
+        balance = balance if balance is not None else self.initial_balance
         return {
             "id": self.id,
             "name": self.name,
             "kind": self.kind,
+            "currency": self.currency,
             "initial_balance": str(self.initial_balance),
-            "balance": str(balance if balance is not None else self.initial_balance),
+            "balance": str(balance),
+            "base_balance": str(base_balance) if base_balance is not None else None,
         }
 
 
@@ -120,7 +148,11 @@ class Transfer(db.Model):
         db.Integer, db.ForeignKey("accounts.id"), nullable=False, index=True
     )
     to_account_id = db.Column(db.Integer, db.ForeignKey("accounts.id"), nullable=False, index=True)
+    # Lo que sale de la cuenta de origen, en su moneda
     amount = db.Column(db.Numeric(12, 2), nullable=False)
+    # Lo que entra en la de destino, en su moneda, si son de monedas distintas (comprar
+    # dólares: salen pesos y entran dólares). NULL = entra lo mismo que sale.
+    to_amount = db.Column(db.Numeric(12, 2), nullable=True)
     description = db.Column(db.String(200), nullable=False)
     date = db.Column(db.Date, nullable=False, index=True)
 
@@ -135,6 +167,9 @@ class Transfer(db.Model):
             "to_account_id": self.to_account_id,
             "to_account": self.to_account.name,
             "amount": str(self.amount),
+            "to_amount": str(self.to_amount if self.to_amount is not None else self.amount),
+            "from_currency": self.from_account.currency,
+            "to_currency": self.to_account.currency,
             "description": self.description,
             "date": self.date.isoformat(),
         }
@@ -163,6 +198,11 @@ class Income(db.Model):
         db.Integer, db.ForeignKey("recurring_transactions.id", ondelete="SET NULL"), index=True
     )
     account_id = db.Column(db.Integer, db.ForeignKey("accounts.id"), nullable=False, index=True)
+    # `amount` está en la moneda de la cuenta; `base_amount` es su equivalente en la moneda
+    # principal del usuario (amount × exchange_rate), con la cotización del día del movimiento
+    # fijada al guardarlo. Resúmenes, presupuestos, gráficos y filtros suman `base_amount`.
+    exchange_rate = db.Column(db.Numeric(20, 10), nullable=False, default=1, server_default="1")
+    base_amount = db.Column(db.Numeric(14, 2), nullable=False, default=_amount_as_base)
 
     category = db.relationship("Category", back_populates="incomes")
     account = db.relationship("Account")
@@ -179,6 +219,9 @@ class Income(db.Model):
             "recurring_id": self.recurring_id,
             "account_id": self.account_id,
             "account": self.account.name,
+            "currency": self.account.currency,
+            "exchange_rate": str(self.exchange_rate),
+            "base_amount": str(self.base_amount),
         }
 
 
@@ -197,6 +240,11 @@ class Expense(db.Model):
         db.Integer, db.ForeignKey("recurring_transactions.id", ondelete="SET NULL"), index=True
     )
     account_id = db.Column(db.Integer, db.ForeignKey("accounts.id"), nullable=False, index=True)
+    # `amount` está en la moneda de la cuenta; `base_amount` es su equivalente en la moneda
+    # principal del usuario (amount × exchange_rate), con la cotización del día del movimiento
+    # fijada al guardarlo. Resúmenes, presupuestos, gráficos y filtros suman `base_amount`.
+    exchange_rate = db.Column(db.Numeric(20, 10), nullable=False, default=1, server_default="1")
+    base_amount = db.Column(db.Numeric(14, 2), nullable=False, default=_amount_as_base)
     # Cuota de una compra en cuotas (ver InstallmentPlan): número de cuota, de 1 a N.
     # NULL en los gastos normales. Borrar el plan borra sus cuotas (routes/installments.py).
     installment_plan_id = db.Column(
@@ -230,6 +278,9 @@ class Expense(db.Model):
             "recurring_id": self.recurring_id,
             "account_id": self.account_id,
             "account": self.account.name,
+            "currency": self.account.currency,
+            "exchange_rate": str(self.exchange_rate),
+            "base_amount": str(self.base_amount),
             "installment": (
                 {"plan_id": plan.id, "number": self.installment_number, "total": plan.installments}
                 if plan is not None
@@ -282,6 +333,7 @@ class InstallmentPlan(db.Model):
             "category_icon": self.category.icon,
             "account_id": self.account_id,
             "account": self.account.name,
+            "currency": self.account.currency,
             "generated": generated,
             "pending": pending,
             "pending_amount": str(sum(amounts[generated:], Decimal("0"))),
@@ -351,6 +403,7 @@ class RecurringTransaction(db.Model):
             "active": self.active,
             "account_id": self.account_id,
             "account": self.account.name,
+            "currency": self.account.currency,
             # Próxima fecha desde hoy (aunque esté pausada); None = ya no le quedan
             "next_date": next_date.isoformat() if next_date else None,
             "finished": next_date is None,
@@ -379,9 +432,10 @@ class SavingsGoal(db.Model):
 
     account = db.relationship("Account")
 
-    def to_dict(self, saved, today=None):
+    def to_dict(self, saved, today=None, currency=None):
         """`saved`: lo ahorrado (suma de aportes o saldo de la cuenta; lo calcula la ruta).
-        Un saldo negativo de la cuenta cuenta como 0 para el progreso."""
+        Un saldo negativo de la cuenta cuenta como 0 para el progreso. `currency`: la de la
+        meta, que es la de la cuenta vinculada o, sin cuenta, la moneda principal."""
         today = today or date.today()
         cents = Decimal("0.01")
         saved = Decimal(saved).quantize(cents)
@@ -406,6 +460,7 @@ class SavingsGoal(db.Model):
             "target_date": self.target_date.isoformat() if self.target_date else None,
             "account_id": self.account_id,
             "account": self.account.name if self.account else None,
+            "currency": self.account.currency if self.account else currency,
             "saved": str(saved),
             "remaining": str(remaining),
             # 0 a 100, entero (redondeado hacia abajo: no muestra 100% si falta un centavo)
@@ -439,3 +494,20 @@ class GoalContribution(db.Model):
             "date": self.date.isoformat(),
             "note": self.note,
         }
+
+
+# Cotización cacheada: 1 `base` = `rate` `quote` el día `day`, según `source`
+# ("argentinadatos:blue", "frankfurter"...). La llena app/rates.py la primera vez que pide
+# una cotización, para no volver a pedirla a la API (y tener una de respaldo si no responde).
+class ExchangeRate(db.Model):
+    __tablename__ = "exchange_rates"
+    __table_args__ = (
+        db.UniqueConstraint("day", "base", "quote", "source", name="uq_exchange_rates_key"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    day = db.Column(db.Date, nullable=False, index=True)
+    base = db.Column(db.String(3), nullable=False)
+    quote = db.Column(db.String(3), nullable=False)
+    source = db.Column(db.String(30), nullable=False)
+    rate = db.Column(db.Numeric(20, 10), nullable=False)

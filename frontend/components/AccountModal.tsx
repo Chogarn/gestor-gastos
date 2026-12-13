@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Account, AccountKind, ApiError, api, isUnauthorized } from "@/lib/api";
 import { ACCOUNT_KINDS, ACCOUNT_KIND_LABELS } from "@/lib/accounts";
+import { accountCurrencies, currencyLabel } from "@/lib/currencies";
+import { useUser } from "@/lib/user-context";
 import Modal from "./Modal";
 
 type Props = {
@@ -16,8 +18,11 @@ type Props = {
 const inputClass =
   "rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700";
 
-/** Alta o edición de una cuenta: nombre, tipo y saldo inicial. */
+/** Alta o edición de una cuenta: nombre, tipo, moneda y saldo inicial. La moneda solo se
+ * puede cambiar mientras la cuenta no tenga nada cargado (si no, el backend da 409). */
 export default function AccountModal({ editing, onClose, onSaved, onUnauthorized }: Props) {
+  const { user } = useUser();
+  const currencies = accountCurrencies(user.currency);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -27,6 +32,7 @@ export default function AccountModal({ editing, onClose, onSaved, onUnauthorized
     const input = {
       name: String(data.get("name")),
       kind: String(data.get("kind")) as AccountKind,
+      currency: String(data.get("currency")),
       initial_balance: String(data.get("initial_balance") || "0"),
     };
     setSaving(true);
@@ -68,6 +74,24 @@ export default function AccountModal({ editing, onClose, onSaved, onUnauthorized
             </option>
           ))}
         </select>
+        <label className="grid gap-1 text-sm">
+          Moneda
+          <select
+            name="currency"
+            defaultValue={editing?.currency ?? user.currency}
+            className={inputClass}
+          >
+            {currencies.map((code) => (
+              <option key={code} value={code}>
+                {currencyLabel(code)} ({code}){code === user.currency ? " · principal" : ""}
+              </option>
+            ))}
+          </select>
+          <span className="text-xs text-zinc-500">
+            Los movimientos de esta cuenta van en esta moneda. Los de una moneda distinta de la
+            principal se convierten con la cotización de su día para los totales.
+          </span>
+        </label>
         <label className="grid gap-1 text-sm">
           Saldo inicial
           <input

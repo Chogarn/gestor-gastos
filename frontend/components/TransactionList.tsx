@@ -65,7 +65,8 @@ export default function TransactionList({
   const [panelOpen, setPanelOpen] = useState(panelCount > 0);
   const set = (patch: Partial<TransactionFilters>) => onFiltersChange({ ...filters, ...patch });
   const filtering = hasAnyFilter(filters) || filter !== 0;
-  const total = items.reduce((sum, t) => sum + Number(t.amount), 0);
+  // En la moneda principal, como los demás totales
+  const total = items.reduce((sum, t) => sum + Number(t.base_amount), 0);
 
   const periodText =
     filters.period === "all"

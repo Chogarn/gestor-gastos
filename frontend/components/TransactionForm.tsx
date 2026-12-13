@@ -11,8 +11,9 @@ import {
 } from "@/lib/api";
 import { todayISO } from "@/lib/dates";
 import { MAX_INSTALLMENTS, MIN_INSTALLMENTS, splitInstallments } from "@/lib/installments";
-import { useFormatMoney } from "@/lib/user-context";
+import { useFormatMoney, useUser } from "@/lib/user-context";
 import AccountSelect from "./AccountSelect";
+import RateField from "./RateField";
 
 type Props = {
   /** Sustantivo para los textos del botón: "gasto" o "ingreso". */
@@ -48,6 +49,18 @@ export default function TransactionForm({
   const [amount, setAmount] = useState(editing?.amount ?? "");
   const canSplit = Boolean(onSubmitInstallments) && !editing;
   const split = inInstallments ? splitInstallments(amount, installments) : null;
+  // Cuenta y fecha elegidas: de ellas depende si se pide cotización y cuál se propone
+  const { user } = useUser();
+  const defaultAccountId = editing?.account_id ?? accounts[0]?.id;
+  const [accountId, setAccountId] = useState(defaultAccountId);
+  const [date, setDate] = useState(editing?.date ?? todayISO());
+  const currency = accounts.find((a) => a.id === accountId)?.currency ?? user.currency;
+  const foreign = currency !== user.currency;
+  // Al editar, la cotización guardada mientras no se cambie ni la moneda ni la fecha
+  const keepRate =
+    editing && editing.currency === currency && editing.date === date
+      ? editing.exchange_rate
+      : undefined;
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -73,11 +86,14 @@ export default function TransactionForm({
           ...common,
           amount: String(data.get("amount")),
           date: String(data.get("date")),
+          exchange_rate: foreign ? String(data.get("exchange_rate") || "") || undefined : undefined,
         });
       }
       if (!editing) {
         form.reset();
         setAmount("");
+        setDate(todayISO());
+        setAccountId(defaultAccountId);
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "No se pudo guardar");
@@ -109,8 +125,8 @@ export default function TransactionForm({
         type="number"
         step="0.01"
         min="0.01"
-        placeholder={inInstallments ? "Monto total" : "Monto"}
-        aria-label={inInstallments ? "Monto total" : "Monto"}
+        placeholder={`${inInstallments ? "Monto total" : "Monto"}${foreign ? ` (${currency})` : ""}`}
+        aria-label={`${inInstallments ? "Monto total" : "Monto"}${foreign ? ` en ${currency}` : ""}`}
         required
         defaultValue={editing?.amount}
         onChange={(e) => setAmount(e.target.value)}
@@ -121,6 +137,7 @@ export default function TransactionForm({
         type="date"
         required
         defaultValue={editing?.date ?? todayISO()}
+        onChange={(e) => setDate(e.target.value)}
         className={inputClass}
       />
       <select
@@ -140,7 +157,27 @@ export default function TransactionForm({
         accounts={accounts}
         defaultAccountId={editing?.account_id}
         className={inputClass}
+        onChange={setAccountId}
       />
+
+      {/* Cuenta en otra moneda: cotización para pasarlo a la principal. En cuotas no: cada
+          cuota se convierte sola con la cotización de su fecha */}
+      {foreign && !inInstallments && date && (
+        <RateField
+          key={`${currency}-${date}`}
+          from={currency}
+          to={user.currency}
+          date={date}
+          amount={amount}
+          initialRate={keepRate}
+          className={inputClass}
+        />
+      )}
+      {foreign && inInstallments && (
+        <p className="text-xs text-zinc-500 sm:col-span-2">
+          Cada cuota se pasa a {user.currency} con la cotización del día en que se carga.
+        </p>
+      )}
 
       {canSplit && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm sm:col-span-2">
@@ -169,8 +206,8 @@ export default function TransactionForm({
               </label>
               {split && (
                 <span className="text-zinc-500">
-                  de {formatMoney(split[1])}
-                  {split[0] !== split[1] && <> (la primera, {formatMoney(split[0])})</>}
+                  de {formatMoney(split[1], currency)}
+                  {split[0] !== split[1] && <> (la primera, {formatMoney(split[0], currency)})</>}
                 </span>
               )}
               <p className="w-full text-xs text-zinc-500">

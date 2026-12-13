@@ -5,6 +5,8 @@ type Props = {
   /** Cuenta del movimiento que se edita; si es nuevo, se preselecciona la primera */
   defaultAccountId?: number;
   className?: string;
+  /** Para los formularios que dependen de la cuenta elegida (su moneda) */
+  onChange?: (accountId: number) => void;
 };
 
 /**
@@ -14,8 +16,10 @@ type Props = {
  * guardar nunca lo cambia de cuenta sin querer (sin `account_id`, el backend usaría la
  * cuenta por defecto).
  */
-export default function AccountSelect({ accounts, defaultAccountId, className }: Props) {
+export default function AccountSelect({ accounts, defaultAccountId, className, onChange }: Props) {
   const selected = defaultAccountId ?? accounts[0]?.id;
+  // La moneda solo se muestra si no son todas iguales
+  const mixed = accounts.some((a) => a.currency !== accounts[0]?.currency);
   if (accounts.length <= 1) {
     return <input type="hidden" name="account_id" value={selected ?? ""} />;
   }
@@ -24,11 +28,12 @@ export default function AccountSelect({ accounts, defaultAccountId, className }:
       name="account_id"
       aria-label="Cuenta"
       defaultValue={selected}
+      onChange={(e) => onChange?.(Number(e.target.value))}
       className={className}
     >
       {accounts.map((a) => (
         <option key={a.id} value={a.id}>
-          {a.name}
+          {mixed ? `${a.name} (${a.currency})` : a.name}
         </option>
       ))}
     </select>

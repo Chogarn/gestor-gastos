@@ -3,13 +3,18 @@ const API_BASE = "/api";
 
 export type Kind = "expense" | "income";
 
+/** Nombres de argentinadatos.com; "bolsa" es el MEP (ver `DOLLAR_TYPES` en lib/currencies.ts) */
+export type DollarType = "blue" | "oficial" | "bolsa" | "tarjeta";
+
 export type User = {
   id: number;
   email: string;
   /** Nombre para mostrar (opcional) */
   name: string | null;
-  /** Código ISO 4217 (3 letras) elegido en el perfil */
+  /** Moneda principal (ISO 4217): en la que se suman resúmenes, presupuestos y gráficos */
   currency: string;
+  /** Dólar para convertir entre pesos argentinos y dólares (ver `DOLLAR_TYPES`) */
+  dollar_rate: DollarType;
   /** ISO 8601 */
   created_at: string | null;
 };
@@ -40,18 +45,28 @@ export type Transaction = {
   account_id: number;
   /** Nombre de la cuenta */
   account: string;
+  /** Moneda de la cuenta: la de `amount` */
+  currency: string;
+  /** Cuánto vale 1 `currency` en la moneda principal (1 si es la misma) */
+  exchange_rate: string;
+  /** `amount` en la moneda principal, con la cotización del día del movimiento: es lo que
+   * se suma en resúmenes, presupuestos y gráficos */
+  base_amount: string;
   /** Plantilla recurrente que lo generó, o `null` si se cargó a mano */
   recurring_id?: number | null;
   /** Solo en gastos: si es una cuota de una compra en cuotas, cuál (si no, `null`) */
   installment?: { plan_id: number; number: number; total: number } | null;
 };
 
-/** `account_id` opcional: sin él, el backend usa la cuenta más antigua del usuario */
-export type TransactionInput = Omit<
-  Transaction,
-  "id" | "category" | "category_icon" | "account" | "account_id" | "installment" | "recurring_id"
-> & {
+/** `account_id` opcional: sin él, el backend usa la cuenta más antigua del usuario.
+ * `exchange_rate` solo cuenta en cuentas en otra moneda; sin él, el backend usa la del día. */
+export type TransactionInput = {
+  amount: string;
+  description: string;
+  date: string;
+  category_id: number;
   account_id?: number;
+  exchange_rate?: string;
 };
 
 /** Compra en cuotas (ver `/installments`): cada cuota se genera como un gasto cuando llega
@@ -71,6 +86,7 @@ export type InstallmentPlan = {
   category_icon: string | null;
   account_id: number;
   account: string;
+  currency: string;
   /** Cuotas que ya son gastos */
   generated: number;
   pending: number;
@@ -118,6 +134,7 @@ export type RecurringTransaction = {
   /** Cuenta donde se cargan los movimientos que genera */
   account_id: number;
   account: string;
+  currency: string;
   /** Próxima fecha desde hoy (aunque esté pausada); null si ya terminó */
   next_date: string | null;
   finished: boolean;
@@ -125,7 +142,15 @@ export type RecurringTransaction = {
 
 export type RecurringInput = Omit<
   RecurringTransaction,
-  "id" | "category" | "category_icon" | "account" | "account_id" | "next_date" | "finished" | "start_date"
+  | "id"
+  | "category"
+  | "category_icon"
+  | "account"
+  | "account_id"
+  | "currency"
+  | "next_date"
+  | "finished"
+  | "start_date"
 > & { account_id?: number; start_date?: string };
 
 /** Un vencimiento de los próximos días: repetición de una recurrente o cuota de un plan. */
@@ -134,7 +159,11 @@ export type UpcomingItem = {
   source_id: number;
   kind: Kind;
   description: string;
+  /** En la moneda de la cuenta (`currency`) */
   amount: string;
+  currency: string;
+  /** Estimado en la moneda principal con la cotización de hoy (null si no hay) */
+  base_amount: string | null;
   date: string;
   category: string;
   account: string;
@@ -149,12 +178,21 @@ export type Account = {
   id: number;
   name: string;
   kind: AccountKind;
+  /** La de todos sus montos (saldo inicial, saldo, movimientos) */
+  currency: string;
   initial_balance: string;
   /** Saldo inicial + ingresos - gastos + transferencias recibidas - enviadas */
   balance: string;
+  /** `balance` en la moneda principal con la cotización de hoy (null si no hay) */
+  base_balance: string | null;
 };
 
-export type AccountInput = { name: string; kind: AccountKind; initial_balance: string };
+export type AccountInput = {
+  name: string;
+  kind: AccountKind;
+  currency: string;
+  initial_balance: string;
+};
 
 /** Plata que pasa de una cuenta a otra: no es gasto ni ingreso */
 export type Transfer = {
@@ -163,12 +201,25 @@ export type Transfer = {
   from_account: string;
   to_account_id: number;
   to_account: string;
+  /** Lo que sale, en la moneda de la cuenta de origen */
   amount: string;
+  /** Lo que entra, en la moneda de la de destino (igual a `amount` si es la misma moneda) */
+  to_amount: string;
+  from_currency: string;
+  to_currency: string;
   description: string;
   date: string;
 };
 
-export type TransferInput = Omit<Transfer, "id" | "from_account" | "to_account">;
+/** `to_amount` solo entre monedas distintas; sin él, el backend usa la cotización del día */
+export type TransferInput = {
+  from_account_id: number;
+  to_account_id: number;
+  amount: string;
+  to_amount?: string;
+  description: string;
+  date: string;
+};
 
 /** Meta de ahorro: suma sus aportes o, si tiene `account_id`, sigue el saldo de esa cuenta */
 export type SavingsGoal = {
@@ -179,6 +230,8 @@ export type SavingsGoal = {
   target_date: string | null;
   account_id: number | null;
   account: string | null;
+  /** La de la cuenta vinculada o, sin cuenta, la moneda principal */
+  currency: string;
   saved: string;
   remaining: string;
   /** 0 a 100 */
@@ -349,8 +402,8 @@ export const api = {
   logout: () => request<void>("/auth/logout", { method: "POST" }),
 
   profile: () => request<Profile>("/profile"),
-  updateProfile: (name: string, currency: string) =>
-    request<Profile>("/profile", { method: "PATCH", body: JSON.stringify({ name, currency }) }),
+  updateProfile: (fields: { name: string; currency: string; dollar_rate: DollarType }) =>
+    request<Profile>("/profile", { method: "PATCH", body: JSON.stringify(fields) }),
   changePassword: (currentPassword: string, newPassword: string) =>
     request<void>("/profile/password", {
       method: "PUT",
@@ -438,6 +491,12 @@ export const api = {
     removeContribution: (id: number, contributionId: number) =>
       request<SavingsGoal>(`/goals/${id}/contributions/${contributionId}`, { method: "DELETE" }),
   },
+
+  /** Cuánto vale 1 `from` en la moneda principal ese día; `rate: null` si no se pudo obtener */
+  rate: (from: string, date: string) =>
+    request<{ from: string; to: string; date: string; rate: string | null }>(
+      `/rates?${new URLSearchParams({ from, date })}`,
+    ),
 
   summary: (month: string) => request<Summary>(`/summary?month=${month}`),
   /** `periods` periodos de la granularidad indicada, terminando en `end` (YYYY-MM-DD) */

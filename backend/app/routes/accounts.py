@@ -1,9 +1,16 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 
 from .. import db
-from ..accounts import account_balances, account_in_use, resolve_account
+from ..accounts import (
+    account_balances,
+    account_currencies,
+    account_in_use,
+    base_balances,
+    resolve_account,
+)
 from ..auth import current_user_id, get_owned_or_404, require_login
 from ..models import Account, Transfer
+from ..rates import get_rate, to_base
 from ..schemas import ValidationError, parse_month, validate_account, validate_transfer
 
 bp = Blueprint("accounts", __name__)
@@ -29,37 +36,63 @@ def _name_conflict():
 # --- Cuentas ---
 
 
+def _account_response(account):
+    balances = account_balances(current_user_id())
+    base = base_balances([account], balances, g.user)
+    return account.to_dict(balances[account.id], base[account.id])
+
+
 @bp.get("/accounts")
 def list_accounts():
-    """Cuentas del usuario con su saldo actual, en el orden en que se crearon."""
+    """Cuentas del usuario con su saldo actual (en su moneda) y su equivalente en la moneda
+    principal con la cotización de hoy, en el orden en que se crearon."""
     user_id = current_user_id()
     balances = account_balances(user_id)
     accounts = Account.query.filter_by(user_id=user_id).order_by(Account.id).all()
-    return jsonify([a.to_dict(balances[a.id]) for a in accounts])
+    base = base_balances(accounts, balances, g.user)
+    db.session.commit()  # guarda las cotizaciones que se hayan pedido
+    return jsonify([a.to_dict(balances[a.id], base[a.id]) for a in accounts])
 
 
 @bp.post("/accounts")
 def create_account():
-    fields = validate_account(request.get_json(silent=True))
+    fields = validate_account(request.get_json(silent=True), currencies=account_currencies(g.user))
     if _name_taken(fields["name"]):
         return _name_conflict()
     account = Account(user_id=current_user_id(), **fields)
     db.session.add(account)
+    db.session.flush()
+    response = _account_response(account)
     db.session.commit()
-    return jsonify(account.to_dict()), 201
+    return jsonify(response), 201
 
 
 @bp.put("/accounts/<int:account_id>")
 def update_account(account_id):
-    """Edita nombre, tipo y/o saldo inicial: solo cambia lo que venga en el body."""
+    """Edita nombre, tipo, moneda y/o saldo inicial: solo cambia lo que venga en el body.
+    La moneda solo se puede cambiar si la cuenta no tiene nada cargado (sus montos quedarían
+    en otra moneda): 409."""
     account = get_owned_or_404(Account, account_id)
-    fields = validate_account(request.get_json(silent=True), partial=True)
+    fields = validate_account(
+        request.get_json(silent=True), partial=True, currencies=account_currencies(g.user)
+    )
     if "name" in fields and _name_taken(fields["name"], exclude_id=account.id):
         return _name_conflict()
+    if fields.get("currency", account.currency) != account.currency and account_in_use(account):
+        return (
+            jsonify(
+                errors={
+                    "currency": "La cuenta ya tiene movimientos, transferencias o metas: "
+                    "no se puede cambiar su moneda"
+                }
+            ),
+            409,
+        )
     for key, value in fields.items():
         setattr(account, key, value)
+    response = _account_response(account)
     db.session.commit()
-    return jsonify(account.to_dict(account_balances(current_user_id())[account.id]))
+    return jsonify(response)
 
 
 @bp.delete("/accounts/<int:account_id>")
@@ -86,9 +119,23 @@ def delete_account(account_id):
 
 
 def _transfer_fields():
+    """Valida la transferencia. Entre cuentas de la misma moneda `to_amount` se ignora (entra
+    lo mismo que sale); entre monedas distintas, si no vino se calcula con la cotización del
+    día (400 si no se puede obtener)."""
     fields = validate_transfer(request.get_json(silent=True))
     resolve_account(fields["from_account_id"], field="from_account_id")
     resolve_account(fields["to_account_id"], field="to_account_id")
+    source = db.session.get(Account, fields["from_account_id"])
+    target = db.session.get(Account, fields["to_account_id"])
+    if source.currency == target.currency:
+        fields["to_amount"] = None
+    elif fields["to_amount"] is None:
+        rate = get_rate(fields["date"], source.currency, target.currency, g.user.dollar_rate)
+        if rate is None:
+            raise ValidationError(
+                {"to_amount": "No se pudo obtener la cotización: indica cuánto entra"}
+            )
+        fields["to_amount"] = to_base(fields["amount"], rate)
     return fields
 
 

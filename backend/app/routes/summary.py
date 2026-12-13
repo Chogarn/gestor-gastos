@@ -19,8 +19,9 @@ def handle_validation_error(err):
 
 
 def _by_category(model, start, end):
-    """Total del periodo por categoría (de mayor a menor) y suma global."""
-    total = func.sum(model.amount)
+    """Total del periodo por categoría (de mayor a menor) y suma global, en la moneda
+    principal (`base_amount`: los movimientos en otra moneda ya vienen convertidos)."""
+    total = func.sum(model.base_amount)
     rows = (
         db.session.query(Category.id, Category.name, Category.icon, total)
         .join(model, model.category_id == Category.id)
@@ -144,7 +145,7 @@ def _iter_buckets(granularity, first, periods):
 def _totals_by_bucket(model, granularity, query_start, query_end):
     """{clave_de_bucket: total} del usuario actual entre `query_start` y `query_end`."""
     rows = (
-        db.session.query(model.date, func.sum(model.amount))
+        db.session.query(model.date, func.sum(model.base_amount))
         .filter(
             model.user_id == current_user_id(),
             model.date >= query_start,

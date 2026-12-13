@@ -28,10 +28,28 @@ def test_export_format(client, path, create, prefix):
     assert response.mimetype == "text/csv"
     assert response.headers["Content-Disposition"] == f'attachment; filename="{prefix}-todos.csv"'
     assert response.headers["Cache-Control"] == "no-store"
-    assert rows[0] == ["Fecha", "Descripción", "Categoría", "Cuenta", "Monto (USD)", "Detalle"]
+    assert rows[0] == [
+        "Fecha",
+        "Descripción",
+        "Categoría",
+        "Cuenta",
+        "Monto (USD)",
+        "Detalle",
+        "Monto original",
+        "Moneda",
+    ]
     category = "Comida" if path == "expenses" else "Salario"
     # Fecha dd/mm/aaaa, coma decimal sin separador de miles ni símbolo
-    assert rows[1] == ["03/09/2026", "Café y medialunas", category, "Cuenta principal", "42350,50", ""]
+    assert rows[1] == [
+        "03/09/2026",
+        "Café y medialunas",
+        category,
+        "Cuenta principal",
+        "42350,50",
+        "",
+        "42350,50",
+        "USD",
+    ]
 
 
 def test_export_uses_user_currency(client):

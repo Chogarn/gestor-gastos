@@ -6,7 +6,7 @@ import { Account, AccountKind, ApiError, SavingsGoal, Transfer, api, isUnauthori
 import { ACCOUNT_KIND_LABELS } from "@/lib/accounts";
 import { formatDayHeader } from "@/lib/transactions";
 import { heroBand, heroLabel } from "@/lib/styles";
-import { useFormatMoney } from "@/lib/user-context";
+import { useFormatMoney, useUser } from "@/lib/user-context";
 import AccountModal from "./AccountModal";
 import GoalsSection from "./GoalsSection";
 import { BankIcon, CardIcon, CashIcon, DotsIcon, PencilIcon, TrashIcon, WalletIcon } from "./icons";
@@ -48,6 +48,7 @@ export default function AccountsView() {
   const toast = useToast();
   const router = useRouter();
   const formatMoney = useFormatMoney();
+  const { user } = useUser();
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
@@ -130,7 +131,11 @@ export default function AccountsView() {
     );
   }
 
-  const total = accounts.reduce((sum, a) => sum + Number(a.balance), 0);
+  // En la moneda principal: las cuentas en otra moneda entran con la cotización de hoy. Si
+  // de alguna no hay cotización, queda afuera del total y se avisa debajo.
+  const total = accounts.reduce((sum, a) => sum + Number(a.base_balance ?? 0), 0);
+  const withoutRate = accounts.filter((a) => a.base_balance === null);
+  const multiCurrency = accounts.some((a) => a.currency !== user.currency);
   const canTransfer = accounts.length >= 2;
 
   return (
@@ -150,6 +155,13 @@ export default function AccountsView() {
           <p className="mt-1 text-4xl font-semibold">
             <Money value={total} />
           </p>
+          {multiCurrency && (
+            <p className="mt-2 text-xs text-white/85">
+              {withoutRate.length > 0
+                ? `Sin cotización para ${withoutRate.map((a) => a.name).join(", ")}: no está incluida`
+                : "Las cuentas en otra moneda, convertidas con la cotización de hoy"}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap justify-center gap-2">
           <button onClick={() => setEditingAccount("new")} className={primaryButton}>
@@ -212,10 +224,13 @@ export default function AccountsView() {
                   </span>
                 )}
                 <p className="text-2xl font-semibold">
-                  <Money value={balance} />
+                  <Money value={balance} currency={a.currency} />
                 </p>
+                {a.currency !== user.currency && a.base_balance !== null && (
+                  <p className="text-sm text-white/85 tabular-nums">≈ {formatMoney(a.base_balance)}</p>
+                )}
                 <p className="mt-1 text-xs text-white/80 tabular-nums">
-                  Saldo inicial: {formatMoney(a.initial_balance)}
+                  Saldo inicial: {formatMoney(a.initial_balance, a.currency)}
                 </p>
               </div>
             </li>
@@ -247,8 +262,14 @@ export default function AccountsView() {
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                  <span className="mr-2 text-sm font-medium tabular-nums">
-                    {formatMoney(t.amount)}
+                  <span className="mr-2 text-right text-sm font-medium tabular-nums">
+                    {formatMoney(t.amount, t.from_currency)}
+                    {/* Entre monedas distintas, también lo que entró */}
+                    {t.to_currency !== t.from_currency && (
+                      <span className="block text-xs font-normal text-zinc-500">
+                        → {formatMoney(t.to_amount, t.to_currency)}
+                      </span>
+                    )}
                   </span>
                   <button
                     onClick={() => setEditingTransfer(t)}

@@ -32,7 +32,8 @@ export default function UpcomingPayments({ items, days }: Props) {
   const today = todayISO();
   const expenseTotal = items
     .filter((i) => i.kind === "expense")
-    .reduce((sum, i) => sum + Number(i.amount), 0);
+    // En la moneda principal (estimado con la cotización de hoy en las de otra moneda)
+    .reduce((sum, i) => sum + Number(i.base_amount ?? 0), 0);
 
   return (
     <div className="mt-6 border-t border-zinc-200 pt-5 dark:border-zinc-800">
@@ -60,7 +61,7 @@ export default function UpcomingPayments({ items, days }: Props) {
                 </span>
               </span>
               <span className={`font-medium tabular-nums ${view.amountClass}`}>
-                {formatMoney(item.amount)}
+                {formatMoney(item.amount, item.currency)}
               </span>
             </li>
           );

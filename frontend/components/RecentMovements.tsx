@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Transaction } from "@/lib/api";
 import { formatDayHeader, groupByDay } from "@/lib/transactions";
-import { useFormatMoney } from "@/lib/user-context";
 import { VIEWS, View } from "@/lib/views";
 import EmptyState, { emptyStateAction } from "./EmptyState";
 import { ListIcon } from "./icons";
 import CategoryLabel from "./CategoryLabel";
+import TransactionAmount from "./TransactionAmount";
 
 export type RecentMovement = Transaction & { view: View };
 
@@ -16,7 +16,6 @@ type Props = { items: RecentMovement[] };
  * (`TransactionsByDay.tsx`), sin acciones de editar/borrar por ser de solo lectura. El
  * color del monto (rojo/verde) ya distingue gasto de ingreso, como en el resto de la app. */
 export default function RecentMovements({ items }: Props) {
-  const formatMoney = useFormatMoney();
   const groups = groupByDay(items);
 
   return (
@@ -62,11 +61,10 @@ export default function RecentMovements({ items }: Props) {
                           </p>
                           <p className="truncate text-xs text-zinc-500">{t.description}</p>
                         </div>
-                        <span
-                          className={`shrink-0 text-sm font-medium tabular-nums ${config.amountClass}`}
-                        >
-                          {formatMoney(t.amount)}
-                        </span>
+                        <TransactionAmount
+                          transaction={t}
+                          className={`shrink-0 text-sm font-medium ${config.amountClass}`}
+                        />
                       </li>
                     );
                   })}

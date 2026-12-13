@@ -117,8 +117,8 @@ export default function InstallmentModal({
           </label>
           {split && (
             <p className="text-sm text-zinc-500 sm:col-span-2">
-              {count} cuotas de {formatMoney(split[1])}
-              {split[0] !== split[1] && <> (la primera, {formatMoney(split[0])})</>}
+              {count} cuotas de {formatMoney(split[1], editing?.currency)}
+              {split[0] !== split[1] && <> (la primera, {formatMoney(split[0], editing?.currency)})</>}
             </p>
           )}
           <label className="grid gap-1 text-sm">

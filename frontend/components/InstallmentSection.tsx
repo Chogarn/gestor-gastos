@@ -83,17 +83,23 @@ export default function InstallmentSection({ categories, onChanged, onUnauthoriz
     toast({ message: "Compra en cuotas borrada" });
   }
 
-  const pendingTotal = (plans ?? []).reduce((sum, p) => sum + Number(p.pending_amount), 0);
+  // Lo que falta, por moneda (no se convierte: cada cuota se pasa a la principal recién con
+  // la cotización del día en que se carga)
+  const pendingByCurrency = new Map<string, number>();
+  for (const p of plans ?? []) {
+    pendingByCurrency.set(p.currency, (pendingByCurrency.get(p.currency) ?? 0) + Number(p.pending_amount));
+  }
+  const pending = [...pendingByCurrency].filter(([, amount]) => amount > 0);
 
   return (
     <section className="rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-zinc-500">
-          {pendingTotal > 0 && (
+          {pending.length > 0 && (
             <>
               Falta pagar{" "}
               <span className="font-medium text-zinc-900 tabular-nums dark:text-zinc-100">
-                {formatMoney(pendingTotal)}
+                {pending.map(([currency, amount]) => formatMoney(amount, currency)).join(" + ")}
               </span>{" "}
               en cuotas
             </>
@@ -132,8 +138,8 @@ export default function InstallmentSection({ categories, onChanged, onUnauthoriz
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{plan.description}</p>
                   <p className="text-xs text-zinc-500">
-                    <CategoryLabel name={plan.category} icon={plan.category_icon} /> · {plan.account} · {formatMoney(plan.total_amount)} en{" "}
-                    {plan.installments} cuotas de {formatMoney(plan.installment_amount)}
+                    <CategoryLabel name={plan.category} icon={plan.category_icon} /> · {plan.account} · {formatMoney(plan.total_amount, plan.currency)} en{" "}
+                    {plan.installments} cuotas de {formatMoney(plan.installment_amount, plan.currency)}
                   </p>
                   <div
                     role="progressbar"
@@ -154,7 +160,7 @@ export default function InstallmentSection({ categories, onChanged, onUnauthoriz
                     ) : (
                       <>
                         {plan.generated} de {plan.installments} cuotas · faltan{" "}
-                        {formatMoney(plan.pending_amount)}
+                        {formatMoney(plan.pending_amount, plan.currency)}
                         {plan.next_date && <> · próxima el {formatDate(plan.next_date)}</>}
                       </>
                     )}

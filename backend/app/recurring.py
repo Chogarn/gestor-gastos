@@ -9,7 +9,8 @@ fin) lo decide `app/schedule.py`.
 from datetime import date
 
 from . import db
-from .models import EXPENSE, Expense, Income, RecurringTransaction
+from .models import EXPENSE, Expense, Income, RecurringTransaction, User
+from .rates import movement_rate, to_base
 from .schedule import occurrences, period_start
 
 
@@ -28,10 +29,15 @@ def generate_for_template(template, today=None):
     si la app hubiese estado apagada ese tiempo: no hay forma de saber "cuándo" habría tocado
     generar cada uno, así que se tratan igual que cualquier otro atraso.
 
+    Si la cuenta está en otra moneda, cada movimiento se convierte con la cotización de su
+    fecha (`app/rates.py`); si no hay ninguna, se corta ahí y se retoma en el próximo
+    chequeo (no se saltea la fecha: la siguiente generación arranca desde la última creada).
+
     `today` es solo para tests: por defecto usa la fecha real.
     """
     if not template.active:
         return
+    user = db.session.get(User, template.user_id)
 
     model = Expense if template.kind == EXPENSE else Income
     last = (
@@ -48,10 +54,15 @@ def generate_for_template(template, today=None):
             break
         if last_period is not None and period_start(frequency, day) <= last_period:
             continue
+        rate = movement_rate(day, template.account, user)
+        if rate is None:
+            break
         db.session.add(
             model(
                 user_id=template.user_id,
                 amount=template.amount,
+                exchange_rate=rate,
+                base_amount=to_base(template.amount, rate),
                 description=template.description,
                 date=day,
                 category_id=template.category_id,

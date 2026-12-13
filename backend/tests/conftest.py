@@ -12,6 +12,9 @@ def app():
             "TESTING": True,
             "SECRET_KEY": "clave-de-tests",
             "RATELIMIT_ENABLED": False,
+            # Nunca salir a internet a buscar cotizaciones (los tests de app/rates.py
+            # reemplazan la llamada HTTP)
+            "EXCHANGE_RATES_ONLINE": False,
         }
     )
     with app.app_context():

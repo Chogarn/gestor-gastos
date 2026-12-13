@@ -17,10 +17,12 @@ export function useUser() {
 }
 
 /**
- * `formatMoney` ya atado a la moneda elegida en el perfil del usuario actual. Al consumir el
- * contexto, los componentes que la usan se vuelven a renderizar solos cuando la moneda cambia.
+ * `formatMoney` ya atado a la moneda principal del usuario actual; el segundo argumento la
+ * reemplaza para los montos de una cuenta en otra moneda. Al consumir el contexto, los
+ * componentes que la usan se vuelven a renderizar solos cuando la moneda cambia.
  */
 export function useFormatMoney() {
   const { user } = useUser();
-  return (value: string | number) => formatMoney(value, user.currency);
+  return (value: string | number, currency?: string) =>
+    formatMoney(value, currency ?? user.currency);
 }

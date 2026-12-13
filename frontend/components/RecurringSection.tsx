@@ -142,7 +142,7 @@ export default function RecurringSection({ view, onUnauthorized }: Props) {
                   <td
                     className={`py-2 pr-4 text-right font-medium tabular-nums ${config.amountClass}`}
                   >
-                    {formatMoney(item.amount)}
+                    {formatMoney(item.amount, item.currency)}
                   </td>
                   <td className="py-2 pr-4">
                     {item.finished ? (

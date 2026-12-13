@@ -2,10 +2,10 @@
 
 import { Transaction } from "@/lib/api";
 import { formatDayHeader, groupByDay } from "@/lib/transactions";
-import { useFormatMoney } from "@/lib/user-context";
 import EmptyState from "./EmptyState";
 import { ListIcon } from "./icons";
 import CategoryLabel from "./CategoryLabel";
+import TransactionAmount from "./TransactionAmount";
 
 type Props = {
   items: Transaction[];
@@ -28,7 +28,6 @@ export default function TransactionsByDay({
   onEdit,
   onDelete,
 }: Props) {
-  const formatMoney = useFormatMoney();
 
   if (items.length === 0) {
     return <EmptyState icon={<ListIcon />} title={emptyText} />;
@@ -68,9 +67,10 @@ export default function TransactionsByDay({
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
-                    <span className={`mr-2 text-sm font-medium tabular-nums ${amountClass}`}>
-                      {formatMoney(t.amount)}
-                    </span>
+                    <TransactionAmount
+                      transaction={t}
+                      className={`mr-2 text-sm font-medium ${amountClass}`}
+                    />
                     <button
                       onClick={() => onEdit(t)}
                       aria-label={`Editar ${t.description}`}

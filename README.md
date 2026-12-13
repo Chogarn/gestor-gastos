@@ -33,10 +33,11 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
 - **Evolución** de ingresos y gastos por día, semana, mes o año, con el detalle de cada punto al pasar el mouse; al pulsar un punto del gráfico se filtra ese mes.
 - **Presupuestos por categoría** con barra de progreso que pasa de verde a ámbar (80 %) y a rojo al llegar al tope, y **alertas**: el Balance lista las categorías que ya usaron el 80 % o más, y al guardar un gasto que cruza el 80 % o el 100 % aparece un aviso ("Te pasaste del presupuesto de Ocio por 11,82 US$").
 - **Cuentas** (efectivo, banco, tarjeta, billetera virtual), cada una como una tarjeta del color de su tipo con su saldo, y **transferencias** entre ellas que no cuentan como gasto ni ingreso.
+- **Multimoneda**: cada cuenta puede estar en euros, dólares o pesos argentinos. Los movimientos se pasan a la moneda principal con la cotización del día (automática, de argentinadatos.com y Frankfurter, y editable al cargarlos); el dólar para los pesos (blue, oficial, MEP o tarjeta) se elige en el perfil. Las transferencias entre monedas registran cuánto salió y cuánto entró.
 - **Metas de ahorro** con anillo de progreso y cuánto ahorrar por mes para llegar a la fecha: con aportes y retiros propios o siguiendo el saldo de una cuenta.
 - **Movimientos recurrentes** (sueldo, alquiler, gimnasio, seguro anual…) semanales, mensuales o anuales, con fecha de inicio y de fin (o una cantidad de repeticiones), que se generan solos, con pausa y reanudación.
 - **Compras en cuotas**: una compra de 1.200 en 6 cuotas se carga una vez y cada mes aparece su cuota como gasto, con lo que falta pagar y la próxima cuota a la vista.
-- **Perfil**: nombre, moneda de visualización (10 monedas), estadísticas y cambio de contraseña.
+- **Perfil**: nombre, moneda principal (10 monedas), tipo de dólar, estadísticas y cambio de contraseña.
 - **Modo claro/oscuro** sin parpadeo al cargar, y diseño responsive con navegación inferior y botón flotante "+" para cargar rápido en el móvil.
 
 ## Stack
@@ -128,7 +129,7 @@ docs/           referencia de la API y capturas
 ## Cómo funciona por dentro
 
 - **Cuentas de usuario:** al registrarse se crean las categorías por defecto (Comida, Transporte, Hogar, Ocio, Otros; Salario, Freelance, Inversiones, Otros) y una cuenta "Cuenta principal". La sesión dura 30 días; cambiar `SECRET_KEY` cierra todas las sesiones.
-- **Moneda:** cada usuario elige la suya desde el perfil; solo cambia cómo se muestran los importes, no los convierte.
+- **Monedas:** cada usuario tiene una moneda principal, en la que se suman totales, presupuestos y gráficos, y cada cuenta tiene la suya. Un movimiento guarda su monto, la cotización usada y el equivalente en la moneda principal, que queda fijo aunque la cotización cambie después; los saldos de las cuentas se llevan en su moneda y solo el saldo total se convierte, con la cotización de hoy. Las cotizaciones se guardan en la base, así que sin internet se usa la última conocida (o se escribe a mano).
 - **Recurrentes:** pausar una plantilla deja de generar sin borrar nada; al reanudarla se pone al día de una vez. Editar o borrar una plantilla no toca los movimientos que ya generó, y cambiarle el día o la frecuencia no duplica el período en curso. Las anuales aparecen al empezar su mes, no antes.
 - **Metas de ahorro:** los aportes a mano son plata apartada de forma virtual (no mueven el saldo de ninguna cuenta ni cuentan como gasto); una meta vinculada a una cuenta sigue su saldo, y para ahorrar se transfiere a esa cuenta.
 - **Cuotas:** a diferencia de las recurrentes, una compra en cuotas es una sola compra: editarla recalcula las cuotas ya cargadas y borrarla las borra todas. Una cuota suelta se puede editar (por ejemplo, para sumarle intereses) pero no borrar.
@@ -144,6 +145,7 @@ Variables del archivo `.env` (ver `.env.example`):
 - `SECRET_KEY` (obligatoria): firma las cookies de sesión.
 - `SESSION_COOKIE_SECURE`: `true` cuando la app se sirve por HTTPS (en producción se fuerza).
 - `DOMAIN`: dominio público, solo para `docker-compose.prod.yml`.
+- `EXCHANGE_RATES_ONLINE`: `false` para no consultar cotizaciones en internet (solo se usan las guardadas o las escritas a mano).
 
 `BACKEND_URL` es un argumento de *build* del frontend (ver `docker-compose.yml`): cambiarlo requiere reconstruir la imagen.
 
@@ -151,7 +153,7 @@ Variables del archivo `.env` (ver `.env.example`):
 
 - No hay verificación de email ni recuperación de contraseña (requieren enviar correos).
 - El límite de intentos de acceso es por cuenta, no por IP: el proxy de Next.js no reenvía la IP real del visitante.
-- Ideas pendientes: importar extractos bancarios en CSV, multimoneda con tipo de cambio, gastos compartidos, app instalable (PWA) y recuperación de contraseña por email.
+- Ideas pendientes: importar extractos bancarios en CSV, gastos compartidos, app instalable (PWA) y recuperación de contraseña por email.
 
 ## Licencia
 

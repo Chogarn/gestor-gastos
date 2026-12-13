@@ -2,7 +2,7 @@
 from collections import defaultdict
 from decimal import Decimal
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 
 from .. import db
 from ..accounts import account_balances, resolve_account
@@ -41,7 +41,7 @@ def _saved_amounts(goals):
 
 
 def _goal_response(goal):
-    return goal.to_dict(_saved_amounts([goal])[goal.id])
+    return goal.to_dict(_saved_amounts([goal])[goal.id], currency=g.user.currency)
 
 
 def _name_conflict():
@@ -70,9 +70,9 @@ def list_goals():
     final), después las cumplidas."""
     goals = SavingsGoal.query.filter_by(user_id=current_user_id()).all()
     saved = _saved_amounts(goals)
-    items = [g.to_dict(saved[g.id]) for g in goals]
+    items = [goal.to_dict(saved[goal.id], currency=g.user.currency) for goal in goals]
     items.sort(
-        key=lambda g: (g["completed"], g["target_date"] is None, g["target_date"] or "", g["name"])
+        key=lambda i: (i["completed"], i["target_date"] is None, i["target_date"] or "", i["name"])
     )
     return jsonify(items)
 
