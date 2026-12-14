@@ -26,6 +26,8 @@ type Props = {
     /** En plural y minúscula: "gastos" o "ingresos" */
     noun: string;
   };
+  /** Tocar una categoría de la leyenda: abre la pestaña Movimientos filtrada por ella */
+  onShowCategory?: (categoryId: number) => void;
 };
 
 // Paleta categórica de la skill dataviz (references/palette.md): orden fijo, validada
@@ -60,6 +62,7 @@ export default function CategoryDonutChart({
   emptyAction,
   categories,
   comparison,
+  onShowCategory,
 }: Props) {
   const formatMoney = useFormatMoney();
   const total = rows.reduce((sum, r) => sum + Number(r.total), 0);
@@ -200,26 +203,46 @@ export default function CategoryDonutChart({
         <ul className="space-y-3 text-sm">
           {arcs.map((a) => {
             const budget = a.categoryId != null ? budgetById.get(a.categoryId) : undefined;
+            const categoryId = a.categoryId;
+            const rowContent = (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: a.color }}
+                />
+                <span className="min-w-0 flex-1 truncate">
+                  <CategoryLabel name={a.label} icon={a.icon} />
+                </span>
+                <span className="flex shrink-0 items-baseline gap-3">
+                  <span className="text-right font-medium tabular-nums">
+                    {formatMoney(a.amount)}
+                  </span>
+                  <span className="w-9 text-right text-zinc-500 tabular-nums dark:text-zinc-400">
+                    {a.pct}%
+                  </span>
+                </span>
+              </>
+            );
             return (
               <li key={a.label}>
-                <div className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="size-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: a.color }}
-                  />
-                  <span className="min-w-0 flex-1 truncate">
-                    <CategoryLabel name={a.label} icon={a.icon} />
-                  </span>
-                  <span className="flex shrink-0 items-baseline gap-3">
-                    <span className="text-right font-medium tabular-nums">
-                      {formatMoney(a.amount)}
+                {/* Toda la fila es el botón. "Otras categorías" mezcla varias, así que no
+                    tiene una sola a la que llevar: queda como texto. */}
+                {onShowCategory && categoryId != null ? (
+                  <button
+                    type="button"
+                    onClick={() => onShowCategory(categoryId)}
+                    title={`Ver los movimientos de ${a.label}`}
+                    className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                  >
+                    {rowContent}
+                    <span aria-hidden="true" className="shrink-0 text-zinc-400">
+                      ›
                     </span>
-                    <span className="w-9 text-right text-zinc-500 tabular-nums dark:text-zinc-400">
-                      {a.pct}%
-                    </span>
-                  </span>
-                </div>
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-2">{rowContent}</div>
+                )}
                 {comparison && (
                   <div className="pl-4.5">
                     <MonthDelta

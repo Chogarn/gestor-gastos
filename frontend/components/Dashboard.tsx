@@ -61,6 +61,10 @@ function mergeRecent(
 /** Cuántas categorías de gasto se listan en "En qué se fue" de la pestaña Balance */
 const TOP_CATEGORIES = 3;
 
+/** Botón de alta debajo de cada total del Balance (el color lo pone cada uno) */
+const addButton =
+  "mt-2 hidden w-full items-center justify-center gap-1.5 rounded-lg border py-2 text-sm font-medium sm:flex";
+
 /** Página principal: solo lectura. Balance del mes, evolución y últimos movimientos,
  * cada uno detrás de su propia pestaña — nada queda visible de forma persistente. */
 export default function Dashboard() {
@@ -240,16 +244,14 @@ export default function Dashboard() {
                 </dd>
               </div>
               {/* Solo en pantallas grandes: en el celular el alta rápida es el botón
-                  flotante (QuickAddFab), igual que en Gastos/Ingresos */}
+                  flotante (QuickAddFab), igual que en Gastos/Ingresos. Con texto y a todo
+                  el ancho de la columna: los círculos − / + de antes eran muy chicos. */}
               <button
                 onClick={() => openQuickAdd("expenses")}
-                aria-label="Añadir gasto"
-                title="Añadir gasto"
-                className="mx-auto mt-2 hidden size-6 items-center justify-center rounded-full border border-rose-300 text-rose-600 hover:bg-rose-100 dark:border-rose-800 dark:hover:bg-rose-950/40 sm:flex"
+                className={`${addButton} border-rose-200 text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/40`}
               >
-                <span aria-hidden="true" className="text-base leading-none">
-                  −
-                </span>
+                <span aria-hidden="true" className="text-base leading-none">+</span>
+                Nuevo gasto
               </button>
             </div>
             <div>
@@ -275,13 +277,10 @@ export default function Dashboard() {
               </div>
               <button
                 onClick={() => openQuickAdd("incomes")}
-                aria-label="Añadir ingreso"
-                title="Añadir ingreso"
-                className="mx-auto mt-2 hidden size-6 items-center justify-center rounded-full border border-emerald-300 text-emerald-600 hover:bg-emerald-100 dark:border-emerald-800 dark:hover:bg-emerald-950/40 sm:flex"
+                className={`${addButton} border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900 dark:text-emerald-400 dark:hover:bg-emerald-950/40`}
               >
-                <span aria-hidden="true" className="text-base leading-none">
-                  +
-                </span>
+                <span aria-hidden="true" className="text-base leading-none">+</span>
+                Nuevo ingreso
               </button>
             </div>
           </dl>

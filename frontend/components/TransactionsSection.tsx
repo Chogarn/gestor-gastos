@@ -239,6 +239,16 @@ export default function TransactionsSection({ view }: { view: View }) {
     if (categoryFilter === categoryId) setCategoryFilter(0);
   }
 
+  // Tocar una categoría en la leyenda del gráfico: la lista de Movimientos de ese mes, solo
+  // con esa categoría. Se limpian búsqueda y filtros para que cuadre con lo que mostraba el
+  // gráfico (que es siempre el mes elegido entero).
+  function showCategory(categoryId: number) {
+    setFilters(EMPTY_FILTERS);
+    setAppliedFilters(EMPTY_FILTERS);
+    setCategoryFilter(categoryId);
+    setTab("movimientos");
+  }
+
   const byCategory = view === "expenses" ? summary?.by_category : summary?.income_by_category;
 
   return (
@@ -282,6 +292,7 @@ export default function TransactionsSection({ view }: { view: View }) {
                 }
               : undefined
           }
+          onShowCategory={showCategory}
         />
       </TabPanel>
 
