@@ -49,7 +49,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     // Mientras se comprueba la sesión: la cabecera vacía y un bloque donde irá la página
     return (
       <Loading>
-        <div className="h-[6.375rem] border-b border-zinc-200 bg-background sm:h-[4.1875rem] dark:border-zinc-800" />
+        <div className="h-[6.375rem] border-b border-zinc-200 bg-background sm:h-[3.4375rem] dark:border-zinc-800" />
         <div className="mx-auto w-full max-w-6xl px-6 pt-6">
           <Skeleton className="h-48 rounded-xl" />
         </div>
@@ -68,7 +68,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             centrado sin importar cuánto midan logo/cuenta. En pantallas angostas la
             navegación baja a su propia fila, también centrada, y la cuenta usa solo el ancho que
             necesita (`auto`) para dejarle al logo el resto sin que se parta en dos líneas. */}
-        <div className="mx-auto grid w-full max-w-6xl grid-cols-[1fr_auto] items-center gap-x-6 gap-y-2 px-6 py-3 sm:grid-cols-[1fr_auto_1fr]">
+        <div className="mx-auto grid w-full max-w-6xl grid-cols-[1fr_auto] items-center gap-x-6 gap-y-2 px-6 pt-3 sm:grid-cols-[1fr_auto_1fr]">
           {/* whitespace-nowrap: en un móvil de 390px el nombre se partía en dos líneas */}
           <Link href="/dashboard" className="flex items-center gap-2 whitespace-nowrap text-lg font-semibold">
             <span
@@ -83,12 +83,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           {/* Solapa de carpeta: la página actual es una pestaña con borde, una línea verde
               arriba y el mismo gris (`bg-page`) que el fondo de la página, que tapa el borde
               inferior del encabezado justo debajo — así se ve "abierta" hacia el contenido.
-              Para eso la navegación baja hasta ese borde: `self-end` + un margen negativo del
-              relleno de abajo del contenedor (py-3) más 1px (el borde). Todas las solapas
+              Para eso el contenedor no tiene relleno abajo (solo `pt-3`): la navegación llega
+              hasta el borde y lo pisa con `-mb-px`. Cada solapa tiene 10px arriba (borde de 2 +
+              `pt-2`) y 10px abajo (`pb-2.5`), así su texto queda a la altura del logo. Todas las solapas
               tienen el mismo borde (transparente en las inactivas) para no moverse al cambiar. */}
           <nav
             aria-label="Principal"
-            className="col-span-2 row-start-2 -mb-[calc(0.75rem+1px)] flex justify-center gap-1 self-end sm:col-span-1 sm:col-start-2 sm:row-start-1"
+            className="col-span-2 row-start-2 -mb-px flex justify-center gap-1 self-stretch sm:col-span-1 sm:col-start-2 sm:row-start-1"
           >
             {NAV.map(({ href, label }) => {
               const active = pathname === href || pathname.startsWith(`${href}/`);
@@ -97,7 +98,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   key={href}
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={`rounded-t-lg border border-t-2 border-b-0 px-3 pt-2 pb-2.5 text-sm font-medium ${
+                  className={`flex items-center rounded-t-lg border border-t-2 border-b-0 px-3 pt-2 pb-2.5 text-sm font-medium ${
                     active
                       ? "border-zinc-200 border-t-emerald-600 bg-page font-semibold text-emerald-700 dark:border-zinc-800 dark:border-t-emerald-500 dark:text-emerald-400"
                       : "border-transparent text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
