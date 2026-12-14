@@ -30,6 +30,7 @@ import RecurringSection from "./RecurringSection";
 import { TabList, TabPanel } from "./Tabs";
 import TransactionList from "./TransactionList";
 import TransactionModal from "./TransactionModal";
+import { useTabParam } from "@/lib/use-tab-param";
 
 type SectionTab = "grafico" | "presupuestos" | "evolucion" | "movimientos" | "categorias";
 // Mismas 5 pestañas en gastos e ingresos — "Presupuestos" existe en las dos, pero en
@@ -41,6 +42,7 @@ const SECTION_TABS = [
   { value: "movimientos" as const, label: "Movimientos", icon: <ListIcon /> },
   { value: "categorias" as const, label: "Categorías", icon: <TagIcon /> },
 ];
+const SECTION_TAB_VALUES: readonly SectionTab[] = SECTION_TABS.map((t) => t.value);
 
 /** Espera tras la última tecla antes de pedir la lista filtrada al backend */
 const FILTER_DEBOUNCE_MS = 300;
@@ -85,7 +87,7 @@ export default function TransactionsSection({ view }: { view: View }) {
   // Botón que abrió el alta (el de Movimientos o el flotante): recupera el foco al cerrar
   const addOpenerRef = useRef<HTMLElement | null>(null);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<SectionTab>("grafico");
+  const [tab, setTab] = useTabParam(SECTION_TAB_VALUES, "grafico");
   const tabsId = useId();
   // Mismo patrón que Dashboard.tsx: la granularidad elegida puede ir un instante por
   // delante de `history` mientras se pide de nuevo, para no mezclar formatos de periodo.
@@ -252,9 +254,9 @@ export default function TransactionsSection({ view }: { view: View }) {
   const byCategory = view === "expenses" ? summary?.by_category : summary?.income_by_category;
 
   return (
-    // pb-28: deja lugar para que la barra de pestañas fija abajo no tape el contenido;
-    // pb-44 en el celular, donde además está el botón flotante "+" encima de la barra
-    <main className="mx-auto w-full max-w-6xl space-y-6 px-6 pt-6 pb-44 sm:pb-28">
+    // En el celular la barra de pestañas está fija abajo: pb-44 deja lugar para ella y
+    // para el botón flotante "+" que va encima. Desde sm las pestañas van arriba (Tabs.tsx)
+    <main className="mx-auto w-full max-w-6xl space-y-6 px-6 pt-6 pb-44 sm:pb-10">
       <header className="flex flex-wrap items-center justify-end gap-4">
         <MonthPicker value={month} onChange={setMonth} />
       </header>

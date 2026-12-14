@@ -36,6 +36,7 @@ import RecentMovements, { RecentMovement } from "./RecentMovements";
 import UpcomingPayments from "./UpcomingPayments";
 import CategoryLabel from "./CategoryLabel";
 import BudgetAlerts from "./BudgetAlerts";
+import { useTabParam } from "@/lib/use-tab-param";
 
 type DashboardTab = "balance" | "evolucion" | "movimientos";
 const DASHBOARD_TABS = [
@@ -43,6 +44,7 @@ const DASHBOARD_TABS = [
   { value: "evolucion" as const, label: "Evolución", icon: <TrendIcon /> },
   { value: "movimientos" as const, label: "Últimos movimientos", icon: <ListIcon /> },
 ];
+const DASHBOARD_TAB_VALUES: readonly DashboardTab[] = DASHBOARD_TABS.map((t) => t.value);
 
 /** Cuántos movimientos se muestran en "últimos movimientos" (de gastos e ingresos juntos) */
 const RECENT_COUNT = 6;
@@ -94,7 +96,7 @@ export default function Dashboard() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [quickAdd, setQuickAdd] = useState<View | null>(null);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<DashboardTab>("balance");
+  const [tab, setTab] = useTabParam(DASHBOARD_TAB_VALUES, "balance");
   const tabsId = useId();
 
   // Botón que abrió el alta rápida (− / + del Balance o el flotante): para devolverle el
@@ -180,9 +182,9 @@ export default function Dashboard() {
   const alerts = summary ? budgetAlerts(categories, summary.by_category) : [];
 
   return (
-    // pb-28: deja lugar para que la barra de pestañas fija abajo no tape el contenido;
-    // pb-44 en el celular, donde además está el botón flotante "+" encima de la barra
-    <main className="mx-auto w-full max-w-6xl space-y-6 px-6 pt-6 pb-44 sm:pb-28">
+    // En el celular la barra de pestañas está fija abajo: pb-44 deja lugar para ella y
+    // para el botón flotante "+" que va encima. Desde sm las pestañas van arriba (Tabs.tsx)
+    <main className="mx-auto w-full max-w-6xl space-y-6 px-6 pt-6 pb-44 sm:pb-10">
       {error && (
         <p
           role="alert"
