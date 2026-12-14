@@ -21,15 +21,15 @@ import {
   projectionWindowStart,
 } from "@/lib/projection";
 import { addMonths, currentMonth, formatMonth, todayISO } from "@/lib/dates";
-import { heroBand, heroLabel } from "@/lib/styles";
+import { card, cardTitle } from "@/lib/styles";
 import { useFormatMoney } from "@/lib/user-context";
 import { VIEWS, View } from "@/lib/views";
 import { DollarIcon, ListIcon, TrendIcon } from "./icons";
-import MonthDelta from "./MonthDelta";
+import DeltaChip from "./DeltaChip";
 import MonthPicker from "./MonthPicker";
 import { TabList, TabPanel } from "./Tabs";
 import EvolutionChart, { DEFAULT_PERIODS } from "./EvolutionChart";
-import Money from "./Money";
+import BalanceCard from "./BalanceCard";
 import QuickAddFab from "./QuickAddFab";
 import TransactionModal from "./TransactionModal";
 import RecentMovements, { RecentMovement } from "./RecentMovements";
@@ -62,10 +62,6 @@ function mergeRecent(
 
 /** Cuántas categorías de gasto se listan en "En qué se fue" de la pestaña Balance */
 const TOP_CATEGORIES = 3;
-
-/** Botón de alta debajo de cada total del Balance (el color lo pone cada uno) */
-const addButton =
-  "mt-2 hidden w-full items-center justify-center gap-1.5 rounded-lg border py-2 text-sm font-medium sm:flex";
 
 /** Página principal: solo lectura. Balance del mes, evolución y últimos movimientos,
  * cada uno detrás de su propia pestaña — nada queda visible de forma persistente. */
@@ -176,10 +172,11 @@ export default function Dashboard() {
     quickAddOpenerRef.current?.focus();
   }
 
-  const balance = Number(summary?.balance ?? 0);
   const expenseTotal = Number(summary?.total ?? 0);
   const topExpenses = (summary?.by_category ?? []).slice(0, TOP_CATEGORIES);
   const alerts = summary ? budgetAlerts(categories, summary.by_category) : [];
+  const showProjection = projection != null && projection.daysLeft > 0;
+  const showTop = topExpenses.length > 0 && expenseTotal > 0;
 
   return (
     // En el celular la barra de pestañas está fija abajo: pb-44 deja lugar para ella y
@@ -206,135 +203,52 @@ export default function Dashboard() {
         <header className="mb-4 flex justify-end">
           <MonthPicker value={month} onChange={setMonth} />
         </header>
-        <section className="overflow-hidden rounded-xl border border-zinc-200/80 bg-background p-6 shadow-sm dark:border-zinc-800">
-          <div className={heroBand(balance < 0)}>
-            <p className={`${heroLabel} first-letter:uppercase`}>
-              Balance de {formatMonth(month, { withYear: month.slice(0, 4) !== currentMonth().slice(0, 4) })}
-            </p>
-            <p className="mt-1 text-4xl font-semibold">
-              {summary ? (
-                <Money value={balance} />
-              ) : (
-                // Primera carga: un bloque que late en vez de un "0,00" que después cambia
-                <span role="status" className="mx-auto block h-10 w-48 rounded-md bg-white/20 motion-safe:animate-pulse">
-                  <span className="sr-only">Cargando…</span>
-                </span>
-              )}
-            </p>
-          </div>
+        {/* Cada bloque en su propia tarjeta (antes era todo una sola, larga): balance con
+            gastos, ingresos y proyección arriba (`BalanceCard`); alertas, "En qué se fue" y
+            vencimientos debajo, cada uno aparte */}
+        <div className="space-y-6">
+        <BalanceCard
+          monthLabel={formatMonth(month, { withYear: month.slice(0, 4) !== currentMonth().slice(0, 4) })}
+          summary={summary}
+          comparison={comparison}
+          projection={showProjection ? projection : null}
+          onAdd={openQuickAdd}
+        />
 
-          <dl className="mt-6 grid grid-cols-2 gap-4 text-center">
-            <div>
-              <div className="rounded-lg bg-zinc-50 p-3 dark:bg-zinc-900">
-                <dt className="text-sm text-zinc-500">Gastos</dt>
-                <dd>
-                  <Link
-                    href={VIEWS.expenses.href}
-                    title="Ver gastos"
-                    className={`text-lg font-medium tabular-nums hover:underline ${VIEWS.expenses.amountClass}`}
-                  >
-                    {formatMoney(summary?.total ?? 0)}
-                  </Link>
-                  {summary && comparison && (
-                    <MonthDelta
-                      current={Number(summary.total)}
-                      previous={comparison.expense.total}
-                      label={comparison.expense.label}
-                      upIsGood={false}
-                    />
-                  )}
-                </dd>
+        {/* Arriba de "En qué se fue": es lo más urgente cuando aparece */}
+        <BudgetAlerts alerts={alerts} />
+
+          {/* Las categorías con más gasto del mes: algo útil sin cambiar de página */}
+          {showTop && (
+            <section className={card}>
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3">
+                <h2 className={cardTitle}>En qué se fue</h2>
+                {comparison && (
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Variación vs. {comparison.expense.label}
+                  </span>
+                )}
               </div>
-              {/* Solo en pantallas grandes: en el celular el alta rápida es el botón
-                  flotante (QuickAddFab), igual que en Gastos/Ingresos. Con texto y a todo
-                  el ancho de la columna: los círculos − / + de antes eran muy chicos. */}
-              <button
-                onClick={() => openQuickAdd("expenses")}
-                className={`${addButton} border-rose-200 text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/40`}
-              >
-                <span aria-hidden="true" className="text-base leading-none">+</span>
-                Nuevo gasto
-              </button>
-            </div>
-            <div>
-              <div className="rounded-lg bg-zinc-50 p-3 dark:bg-zinc-900">
-                <dt className="text-sm text-zinc-500">Ingresos</dt>
-                <dd>
-                  <Link
-                    href={VIEWS.incomes.href}
-                    title="Ver ingresos"
-                    className={`text-lg font-medium tabular-nums hover:underline ${VIEWS.incomes.amountClass}`}
-                  >
-                    {formatMoney(summary?.income_total ?? 0)}
-                  </Link>
-                  {summary && comparison && (
-                    <MonthDelta
-                      current={Number(summary.income_total)}
-                      previous={comparison.income.total}
-                      label={comparison.income.label}
-                      upIsGood
-                    />
-                  )}
-                </dd>
-              </div>
-              <button
-                onClick={() => openQuickAdd("incomes")}
-                className={`${addButton} border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900 dark:text-emerald-400 dark:hover:bg-emerald-950/40`}
-              >
-                <span aria-hidden="true" className="text-base leading-none">+</span>
-                Nuevo ingreso
-              </button>
-            </div>
-          </dl>
-
-          {/* Arriba de la proyección: es lo más urgente de la tarjeta cuando aparece */}
-          <BudgetAlerts alerts={alerts} />
-
-          {projection && projection.daysLeft > 0 && (
-            <div className="mt-6 border-t border-zinc-200 pt-5 dark:border-zinc-800">
-              <h2 className="mb-3 text-sm text-zinc-500">Proyección a fin de mes</h2>
-              <dl className="grid grid-cols-2 gap-4 text-center">
-                <div>
-                  <dt className="text-xs text-zinc-500">Gastos estimados</dt>
-                  <dd className={`font-medium tabular-nums ${VIEWS.expenses.amountClass}`}>
-                    {formatMoney(projection.expenses)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-zinc-500">Balance estimado</dt>
-                  <dd
-                    className={`font-medium tabular-nums ${
-                      projection.balance < 0 ? "text-red-600" : "text-emerald-600"
-                    }`}
-                  >
-                    {formatMoney(projection.balance)}
-                  </dd>
-                </div>
-              </dl>
-              <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
-                Lo gastado + {formatMoney(projection.dailyAverage)}/día ×{" "}
-                {projection.daysLeft} {projection.daysLeft === 1 ? "día" : "días"} que{" "}
-                {projection.daysLeft === 1 ? "falta" : "faltan"}, según tus gastos variables de
-                los últimos 30 días. Recurrentes y cuotas del mes ya incluidos.
-              </p>
-            </div>
-          )}
-
-          {/* Las categorías con más gasto del mes: llena el hueco que dejaba la tarjeta
-              sola en el celular y da algo útil sin cambiar de página. */}
-          {topExpenses.length > 0 && expenseTotal > 0 && (
-            <div className="mt-6 border-t border-zinc-200 pt-5 dark:border-zinc-800">
-              <h2 className="mb-3 text-sm text-zinc-500">En qué se fue</h2>
               <ul className="space-y-3 text-sm">
                 {topExpenses.map((c) => {
                   const amount = Number(c.total);
                   const pct = Math.round((amount / expenseTotal) * 100);
                   return (
                     <li key={c.category}>
-                      <div className="flex items-baseline gap-3">
+                      {/* Misma fila que la leyenda de la torta: la variación como chip en la
+                          misma línea y solo si cambió (antes, una línea "Igual (…)" por fila) */}
+                      <div className="flex items-center gap-3">
                         <span className="min-w-0 flex-1 truncate">
                           <CategoryLabel name={c.category} icon={c.icon} />
                         </span>
+                        {comparison && (
+                          <DeltaChip
+                            current={amount}
+                            previous={comparison.expense.byCategory.get(c.category_id) ?? 0}
+                            upIsGood={false}
+                            label={comparison.expense.label}
+                          />
+                        )}
                         <span className="font-medium tabular-nums">{formatMoney(amount)}</span>
                         <span className="w-9 text-right text-zinc-500 tabular-nums dark:text-zinc-400">
                           {pct}%
@@ -346,18 +260,6 @@ export default function Dashboard() {
                       >
                         <div className="h-full rounded-full bg-rose-400 motion-safe:animate-grow motion-safe:transition-[width] motion-safe:duration-500" style={{ width: `${pct}%` }} />
                       </div>
-                      {comparison && (
-                        <MonthDelta
-                          current={amount}
-                          previous={comparison.expense.byCategory.get(c.category_id) ?? 0}
-                          label={comparison.expense.label}
-                          upIsGood={false}
-                          showPrevious
-                          // El tramo comparado ya figura en los totales de arriba
-                          hideLabel
-                          emptyText="Sin gastos en ese período"
-                        />
-                      )}
                     </li>
                   );
                 })}
@@ -368,11 +270,11 @@ export default function Dashboard() {
               >
                 Ver todos los gastos →
               </Link>
-            </div>
+            </section>
           )}
 
-          <UpcomingPayments items={upcoming} days={UPCOMING_DAYS} />
-        </section>
+        <UpcomingPayments items={upcoming} days={UPCOMING_DAYS} />
+        </div>
       </TabPanel>
 
       <TabPanel id={tabsId} value="evolucion" activeValue={tab}>

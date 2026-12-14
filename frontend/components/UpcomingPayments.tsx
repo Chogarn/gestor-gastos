@@ -1,5 +1,6 @@
 import { UpcomingItem } from "@/lib/api";
 import { parseLocalDate, todayISO } from "@/lib/dates";
+import { card, cardTitle } from "@/lib/styles";
 import { useFormatMoney } from "@/lib/user-context";
 import { VIEWS } from "@/lib/views";
 
@@ -36,8 +37,8 @@ export default function UpcomingPayments({ items, days }: Props) {
     .reduce((sum, i) => sum + Number(i.base_amount ?? 0), 0);
 
   return (
-    <div className="mt-6 border-t border-zinc-200 pt-5 dark:border-zinc-800">
-      <h2 className="mb-1 text-sm text-zinc-500">Próximos vencimientos</h2>
+    <section className={card}>
+      <h2 className={`${cardTitle} mb-1`}>Próximos vencimientos</h2>
       <p className="mb-3 text-xs text-zinc-500 dark:text-zinc-400">
         Recurrentes y cuotas de los próximos {days} días
         {expenseTotal > 0 && <> · {formatMoney(expenseTotal)} en gastos</>}
@@ -67,6 +68,6 @@ export default function UpcomingPayments({ items, days }: Props) {
           );
         })}
       </ul>
-    </div>
+    </section>
   );
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BudgetAlert, budgetStatus } from "@/lib/budget";
+import { card, cardTitle } from "@/lib/styles";
 import { useFormatMoney } from "@/lib/user-context";
 import BudgetBar from "./BudgetBar";
 import CategoryLabel from "./CategoryLabel";
@@ -15,8 +16,8 @@ export default function BudgetAlerts({ alerts }: { alerts: BudgetAlert[] }) {
   if (alerts.length === 0) return null;
 
   return (
-    <div className="mt-6 border-t border-zinc-200 pt-5 dark:border-zinc-800">
-      <h2 className="mb-3 text-sm text-zinc-500">Alertas de presupuesto</h2>
+    <section className={card}>
+      <h2 className={`${cardTitle} mb-3`}>Alertas de presupuesto</h2>
       <ul className="space-y-3 text-sm">
         {alerts.map((a) => {
           const status = budgetStatus(a.spent, a.budget, formatMoney);
@@ -45,6 +46,6 @@ export default function BudgetAlerts({ alerts }: { alerts: BudgetAlert[] }) {
       >
         Ver presupuestos →
       </Link>
-    </div>
+    </section>
   );
 }

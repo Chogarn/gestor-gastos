@@ -12,5 +12,12 @@ export function heroBand(negative: boolean) {
   }`;
 }
 
+/** Tarjeta blanca estándar sobre el fondo gris de las páginas con sesión */
+export const card =
+  "rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800";
+
+/** Título chico de una tarjeta ("Proyección a fin de mes", "En qué se fue"…) */
+export const cardTitle = "text-sm font-medium text-zinc-600 dark:text-zinc-400";
+
 /** Etiqueta chica dentro de `heroBand` */
 export const heroLabel = "text-sm text-white/85";
