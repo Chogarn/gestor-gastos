@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { BudgetAlert, budgetStatus } from "@/lib/budget";
 import { useFormatMoney } from "@/lib/user-context";
-import { VIEWS } from "@/lib/views";
 import BudgetBar from "./BudgetBar";
 import CategoryLabel from "./CategoryLabel";
 
@@ -40,7 +39,8 @@ export default function BudgetAlerts({ alerts }: { alerts: BudgetAlert[] }) {
         })}
       </ul>
       <Link
-        href={VIEWS.expenses.href}
+        // Los presupuestos se editan en Cuentas → Presupuestos
+        href="/accounts?tab=presupuestos"
         className="mt-4 inline-block text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400"
       >
         Ver presupuestos →

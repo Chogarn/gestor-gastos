@@ -71,7 +71,7 @@ def delete_expense(expense_id):
             jsonify(
                 errors={
                     "expense": "Es una cuota de una compra en cuotas: borra la compra entera "
-                    "desde Presupuestos → Cuotas"
+                    "desde Gastos → Recurrentes → Cuotas"
                 }
             ),
             409,

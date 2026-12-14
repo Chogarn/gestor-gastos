@@ -17,11 +17,10 @@ import { PreviousTotals, previousTotals } from "@/lib/comparison";
 import { addMonths, currentMonth, todayISO } from "@/lib/dates";
 import { EMPTY_FILTERS, TransactionFilters, toListOptions } from "@/lib/transaction-filters";
 import { VIEWS, View } from "@/lib/views";
-import BudgetsCard from "./BudgetsCard";
 import CategoryDonutChart from "./CategoryDonutChart";
 import CategoryManager from "./CategoryManager";
 import EvolutionChart, { DEFAULT_PERIODS } from "./EvolutionChart";
-import { ChartIcon, ListIcon, TagIcon, TargetIcon, TrendIcon } from "./icons";
+import { ChartIcon, ListIcon, RepeatIcon, TagIcon, TrendIcon } from "./icons";
 import MonthPicker from "./MonthPicker";
 import InstallmentSection from "./InstallmentSection";
 import { useToast } from "./Feedback";
@@ -32,12 +31,12 @@ import TransactionList from "./TransactionList";
 import TransactionModal from "./TransactionModal";
 import { useTabParam } from "@/lib/use-tab-param";
 
-type SectionTab = "grafico" | "presupuestos" | "evolucion" | "movimientos" | "categorias";
-// Mismas 5 pestañas en gastos e ingresos — "Presupuestos" existe en las dos, pero en
-// ingresos solo aloja la sección Recurrentes (los presupuestos en sí son solo de gastos).
+type SectionTab = "grafico" | "recurrentes" | "evolucion" | "movimientos" | "categorias";
+// Mismas 5 pestañas en gastos e ingresos. "Recurrentes" en gastos también lleva las
+// compras en cuotas. Los presupuestos por categoría están en Cuentas (`AccountsView`).
 const SECTION_TABS = [
   { value: "grafico" as const, label: "Gráfico", icon: <ChartIcon /> },
-  { value: "presupuestos" as const, label: "Presupuestos", icon: <TargetIcon /> },
+  { value: "recurrentes" as const, label: "Recurrentes", icon: <RepeatIcon /> },
   { value: "evolucion" as const, label: "Evolución", icon: <TrendIcon /> },
   { value: "movimientos" as const, label: "Movimientos", icon: <ListIcon /> },
   { value: "categorias" as const, label: "Categorías", icon: <TagIcon /> },
@@ -52,8 +51,8 @@ const primaryButton =
 
 /**
  * Sección completa de gastos o de ingresos: un botón para agregar un movimiento (en una
- * ventana emergente) y el resto — gráfico por categoría, presupuestos (con Recurrentes
- * adentro), evolución, lista de movimientos y categorías — detrás de la barra de pestañas
+ * ventana emergente) y el resto — gráfico por categoría, recurrentes (y cuotas, en gastos),
+ * evolución, lista de movimientos y categorías — detrás de la barra de pestañas
  * de `Tabs.tsx`. Ambas secciones son el mismo componente con distinto `view`.
  */
 export default function TransactionsSection({ view }: { view: View }) {
@@ -255,8 +254,8 @@ export default function TransactionsSection({ view }: { view: View }) {
 
   return (
     // En el celular la barra de pestañas está fija abajo: pb-44 deja lugar para ella y
-    // para el botón flotante "+" que va encima. Desde sm las pestañas van arriba (Tabs.tsx)
-    <main className="mx-auto w-full max-w-6xl space-y-6 px-6 pt-6 pb-44 sm:pb-10">
+    // para el botón flotante "+" que va encima; sm:pb-28 para la barra flotante (Tabs.tsx)
+    <main className="mx-auto w-full max-w-6xl space-y-6 px-6 pt-6 pb-44 sm:pb-28">
       <header className="flex flex-wrap items-center justify-end gap-4">
         <MonthPicker value={month} onChange={setMonth} />
       </header>
@@ -298,18 +297,12 @@ export default function TransactionsSection({ view }: { view: View }) {
         />
       </TabPanel>
 
-      <TabPanel id={tabsId} value="presupuestos" activeValue={tab}>
+      <TabPanel id={tabsId} value="recurrentes" activeValue={tab}>
         <div className="space-y-6">
-          {view === "expenses" && (
-            <BudgetsCard
-              categories={categories}
-              byCategory={byCategory ?? []}
-              onChanged={reload}
-              onUnauthorized={goToLogin}
-            />
-          )}
+          {/* En ingresos va sola y la pestaña ya dice qué es: el título solo hace falta
+              en gastos, para separarla de Cuotas */}
           <div>
-            <h2 className="mb-4 font-medium">Recurrentes</h2>
+            {view === "expenses" && <h2 className="mb-4 font-medium">Recurrentes</h2>}
             <RecurringSection view={view} onUnauthorized={goToLogin} />
           </div>
           {view === "expenses" && (

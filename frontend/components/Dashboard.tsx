@@ -183,8 +183,8 @@ export default function Dashboard() {
 
   return (
     // En el celular la barra de pestañas está fija abajo: pb-44 deja lugar para ella y
-    // para el botón flotante "+" que va encima. Desde sm las pestañas van arriba (Tabs.tsx)
-    <main className="mx-auto w-full max-w-6xl space-y-6 px-6 pt-6 pb-44 sm:pb-10">
+    // para el botón flotante "+" que va encima; sm:pb-28 para la barra flotante (Tabs.tsx)
+    <main className="mx-auto w-full max-w-6xl space-y-6 px-6 pt-6 pb-44 sm:pb-28">
       {error && (
         <p
           role="alert"

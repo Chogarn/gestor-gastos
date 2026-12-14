@@ -19,7 +19,7 @@ type Props = {
 /**
  * Tarjeta con el presupuesto mensual de cada categoría de gasto: una barra de progreso
  * (gastado sobre el tope) y, para las que todavía no tienen uno, un enlace para ponerlo.
- * Es la pestaña "Presupuestos" de `TransactionsSection.tsx` (solo en `view="expenses"`) —
+ * Es la pestaña "Presupuestos" de `AccountsView.tsx` (Cuentas), con su propio selector de mes —
  * sin envoltorio propio, mismo criterio que `CategoryManager.tsx`.
  */
 export default function BudgetsCard({ categories, byCategory, onChanged, onUnauthorized }: Props) {

@@ -68,6 +68,16 @@ export function TargetIcon() {
   );
 }
 
+/** Metas de ahorro: bandera (distinto del blanco de Presupuestos) */
+export function FlagIcon() {
+  return (
+    <svg {...common}>
+      <path d="M4 22V4" />
+      <path d="M4 4h13l-2 4 2 4H4" />
+    </svg>
+  );
+}
+
 /** Categorías: etiqueta */
 export function TagIcon() {
   return (

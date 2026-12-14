@@ -91,7 +91,7 @@ export default function TransactionsByDay({
                       </svg>
                     </button>
                     {/* Una cuota no se borra suelta: se borra la compra entera, desde
-                        Presupuestos → Cuotas (el backend también lo impide, con un 409).
+                        Recurrentes → Cuotas (el backend también lo impide, con un 409).
                         El hueco del mismo ancho mantiene los montos alineados. */}
                     {t.installment ? (
                       <span aria-hidden="true" className="w-7" />

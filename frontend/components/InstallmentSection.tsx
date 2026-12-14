@@ -29,7 +29,7 @@ type Props = {
 
 /**
  * Compras en cuotas: cuánto falta pagar en total y, por compra, cuántas cuotas van, el monto
- * de cada una y la próxima. Es la sección "Cuotas" de la pestaña Presupuestos de gastos
+ * de cada una y la próxima. Es la sección "Cuotas" de la pestaña Recurrentes de gastos
  * (como `RecurringSection`, trae sus propios datos al montarse).
  */
 export default function InstallmentSection({ categories, onChanged, onUnauthorized }: Props) {

@@ -20,7 +20,7 @@ type Props = { view: View; onUnauthorized: () => void };
 /**
  * Gastos o ingresos recurrentes de un tipo: la lista de plantillas (con pausar/reanudar,
  * editar y borrar) y el botón para crear una nueva. Es la sección "Recurrentes" dentro de
- * la pestaña Presupuestos de `TransactionsSection` (en gastos, debajo de `BudgetsCard`; en
+ * la pestaña Recurrentes de `TransactionsSection` (en gastos, arriba de las cuotas; en
  * ingresos, sola) — un mismo componente con distinto `view` para cada una.
  */
 export default function RecurringSection({ view, onUnauthorized }: Props) {
