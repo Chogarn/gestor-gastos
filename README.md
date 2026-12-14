@@ -16,29 +16,30 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
   <img src="docs/capturas/evolucion-oscuro.png" alt="Evolución de ingresos y gastos en modo oscuro" width="49%">
 </p>
 <p align="center">
-  <img src="docs/capturas/presupuestos.png" alt="Presupuestos por categoría y gastos recurrentes" width="49%">
+  <img src="docs/capturas/presupuestos.png" alt="Presupuestos por categoría del mes, en Cuentas" width="49%">
   <img src="docs/capturas/movimientos-oscuro.png" alt="Lista de movimientos agrupados por día, modo oscuro" width="49%">
 </p>
 <p align="center">
-  <img src="docs/capturas/cuentas.png" alt="Cuentas con su saldo, transferencias y metas de ahorro" width="49%">
+  <img src="docs/capturas/cuentas.png" alt="Cuentas con su saldo, cada una como una tarjeta según su tipo" width="49%">
   <img src="docs/capturas/movil-resumen.png" alt="Resumen del mes en el celular" width="24%">
-  <img src="docs/capturas/movil-presupuestos.png" alt="Presupuestos en el celular" width="24%">
+  <img src="docs/capturas/movil-presupuestos.png" alt="Presupuestos en el celular, en Cuentas" width="24%">
 </p>
 
 ## Funcionalidades
 
 - **Cuentas de usuario** con registro e inicio de sesión; cada persona solo ve sus propios datos.
-- **Gastos e ingresos** con categorías propias (separadas para gastos e ingresos, con su emoji, se pueden renombrar), búsqueda por texto y filtros por mes, categoría, rango de fechas y monto, edición y borrado con "Deshacer", y exportación a CSV para Excel de lo que muestra la lista.
+- **Gastos e ingresos** con categorías propias (separadas para gastos e ingresos, con su emoji, se pueden renombrar), búsqueda por texto y filtros por mes, categoría, rango de fechas y monto, edición y borrado con "Deshacer", y exportación a CSV para Excel de lo que muestra la lista. En el gráfico por categoría, tocar una categoría abre la lista de sus movimientos.
 - **Resumen mensual**: balance con comparación contra el mes anterior (en los totales y en cada categoría), proyección a fin de mes, próximos vencimientos de los siguientes 30 días (recurrentes y cuotas), totales y desglose por categoría con gráfico circular.
 - **Evolución** de ingresos y gastos por día, semana, mes o año, con el detalle de cada punto al pasar el mouse; al pulsar un punto del gráfico se filtra ese mes.
-- **Presupuestos por categoría** con barra de progreso que pasa de verde a ámbar (80 %) y a rojo al llegar al tope, y **alertas**: el Balance lista las categorías que ya usaron el 80 % o más, y al guardar un gasto que cruza el 80 % o el 100 % aparece un aviso ("Te pasaste del presupuesto de Ocio por 11,82 US$").
+- **Presupuestos por categoría** (en Cuentas, junto a las metas de ahorro, con su propio selector de mes) con barra de progreso que pasa de verde a ámbar (80 %) y a rojo al llegar al tope, y **alertas**: el Balance lista las categorías que ya usaron el 80 % o más, y al guardar un gasto que cruza el 80 % o el 100 % aparece un aviso ("Te pasaste del presupuesto de Ocio por 11,82 US$").
 - **Cuentas** (efectivo, banco, tarjeta, billetera virtual), cada una como una tarjeta del color de su tipo con su saldo, y **transferencias** entre ellas que no cuentan como gasto ni ingreso.
 - **Multimoneda**: cada cuenta puede estar en euros, dólares o pesos argentinos. Los movimientos se pasan a la moneda principal con la cotización del día (automática, de argentinadatos.com y Frankfurter, y editable al cargarlos); el dólar para los pesos (blue, oficial, MEP o tarjeta) se elige en el perfil. Las transferencias entre monedas registran cuánto salió y cuánto entró.
 - **Metas de ahorro** con anillo de progreso y cuánto ahorrar por mes para llegar a la fecha: con aportes y retiros propios o siguiendo el saldo de una cuenta.
 - **Movimientos recurrentes** (sueldo, alquiler, gimnasio, seguro anual…) semanales, mensuales o anuales, con fecha de inicio y de fin (o una cantidad de repeticiones), que se generan solos, con pausa y reanudación.
 - **Compras en cuotas**: una compra de 1.200 en 6 cuotas se carga una vez y cada mes aparece su cuota como gasto, con lo que falta pagar y la próxima cuota a la vista.
 - **Perfil**: nombre, moneda principal (10 monedas), tipo de dólar, estadísticas y cambio de contraseña.
-- **Modo claro/oscuro** sin parpadeo al cargar, y diseño responsive con navegación inferior y botón flotante "+" para cargar rápido en el móvil.
+- **Navegación en dos niveles**: arriba las páginas (Resumen, Gastos, Ingresos, Cuentas, con la actual marcada como una solapa) y abajo una barra fija con las secciones de cada una; la sección elegida queda en la dirección, así que recargar o volver atrás la conserva.
+- **Modo claro/oscuro** sin parpadeo al cargar, y diseño responsive con botón flotante "+" para cargar rápido en el móvil.
 
 ## Stack
 
@@ -48,7 +49,7 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
 | Backend | Python 3.12, Flask 3, SQLAlchemy, Alembic (Flask-Migrate), Flask-Limiter, Gunicorn |
 | Base de datos | PostgreSQL 16 (SQLite en los tests) |
 | Infraestructura | Docker Compose, Caddy (HTTPS automático con Let's Encrypt) para producción |
-| Calidad | Pytest (317 tests), ESLint, `tsc`, GitHub Actions, Dependabot, `pip-audit` / `npm audit` |
+| Calidad | Pytest (353 tests), ESLint, `tsc`, GitHub Actions, Dependabot, `pip-audit` / `npm audit` |
 
 ## Decisiones técnicas destacadas
 
