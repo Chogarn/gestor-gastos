@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback } from "react";
 import {
   Category,
   InstallmentPlanInput,
@@ -48,6 +49,12 @@ export default function TransactionModal({
   const formatMoney = useFormatMoney();
   const { user } = useUser();
   const noun = config.noun.charAt(0).toUpperCase() + config.noun.slice(1);
+  // Solo al crear: al editar la categoría ya está elegida. useCallback para que el efecto
+  // del formulario que la usa no se reinicie en cada render
+  const suggestCategory = useCallback(
+    (description: string) => resource.suggestCategory(description),
+    [resource],
+  );
 
   async function save(data: TransactionInput) {
     const saved = await run(
@@ -137,6 +144,7 @@ export default function TransactionModal({
           accounts={accounts}
           editing={editing}
           onSubmit={save}
+          suggestCategory={editing ? undefined : suggestCategory}
           // Las compras en cuotas son solo gastos, y se crean (no se editan) desde acá
           onSubmitInstallments={view === "expenses" && !editing ? saveInstallments : undefined}
           onCancel={onClose}

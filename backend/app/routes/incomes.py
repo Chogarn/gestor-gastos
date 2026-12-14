@@ -7,6 +7,7 @@ from ..export import transactions_csv
 from ..filters import filtered_transactions
 from ..models import INCOME, Category, Income
 from ..schemas import ValidationError, validate_transaction
+from ..suggest import MAX_DESCRIPTION, suggest_category
 
 bp = Blueprint("incomes", __name__)
 bp.before_request(require_login)
@@ -27,6 +28,15 @@ def _check_category(category_id):
 def list_incomes():
     query = filtered_transactions(Income, request.args)
     return jsonify([i.to_dict() for i in query.all()])
+
+
+@bp.get("/incomes/suggest-category")
+def suggest_incomes_category():
+    """Categoría que el usuario suele usar con esa descripción (ver app/suggest.py)."""
+    description = request.args.get("description", "")
+    if len(description) > MAX_DESCRIPTION:
+        raise ValidationError({"description": f"Máximo {MAX_DESCRIPTION} caracteres"})
+    return jsonify(category_id=suggest_category(Income, INCOME, description))
 
 
 @bp.get("/incomes/export")

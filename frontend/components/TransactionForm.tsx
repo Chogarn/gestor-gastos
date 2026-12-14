@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   Account,
   ApiError,
@@ -14,6 +14,7 @@ import { MAX_INSTALLMENTS, MIN_INSTALLMENTS, splitInstallments } from "@/lib/ins
 import { useFormatMoney, useUser } from "@/lib/user-context";
 import AccountSelect from "./AccountSelect";
 import RateField from "./RateField";
+import { SparklesIcon } from "./icons";
 
 type Props = {
   /** Sustantivo para los textos del botón: "gasto" o "ingreso". */
@@ -25,11 +26,17 @@ type Props = {
   /** Si se pasa (solo al crear un gasto), aparece la opción "Pagar en cuotas": el monto
    * pasa a ser el total y se crea una compra en cuotas en vez de un gasto. */
   onSubmitInstallments?: (data: InstallmentPlanInput) => Promise<void>;
+  /** Si se pasa (solo al crear), propone la categoría según la descripción que se va
+   * escribiendo, a partir de los movimientos anteriores del usuario; devuelve `null` si
+   * no hay nada parecido. Nunca cambia una categoría elegida a mano. */
+  suggestCategory?: (description: string) => Promise<number | null>;
   onCancel: () => void;
 };
 
-const inputClass =
-  "rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700";
+const inputBase = "rounded-md border bg-transparent px-3 py-2 text-sm";
+const inputClass = `${inputBase} border-zinc-300 dark:border-zinc-700`;
+// La categoría que eligió la app (sugerida), resaltada hasta que el usuario la toque
+const suggestedClass = `${inputBase} border-emerald-500 dark:border-emerald-600`;
 
 export default function TransactionForm({
   noun,
@@ -38,6 +45,7 @@ export default function TransactionForm({
   editing,
   onSubmit,
   onSubmitInstallments,
+  suggestCategory,
   onCancel,
 }: Props) {
   const [error, setError] = useState("");
@@ -61,6 +69,44 @@ export default function TransactionForm({
     editing && editing.currency === currency && editing.date === date
       ? editing.exchange_rate
       : undefined;
+
+  // Categoría: controlada para poder proponerla. `chosenId` undefined = la primera de la
+  // lista (lo de siempre). Si el usuario toca el select, la sugerencia ya no la cambia más
+  const [description, setDescription] = useState(editing?.description ?? "");
+  const [chosenId, setChosenId] = useState<number | undefined>(editing?.category_id);
+  const [touched, setTouched] = useState(false);
+  const [suggestedId, setSuggestedId] = useState<number | null>(null);
+  const categoryId = chosenId ?? categories[0]?.id;
+  const suggestionId = useId();
+  const showSuggestion = !touched && suggestedId !== null && suggestedId === categoryId;
+
+  useEffect(() => {
+    if (!suggestCategory || touched) return;
+    const text = description.trim();
+    let cancelled = false;
+    // 300 ms sin teclear antes de preguntar, como la búsqueda de Movimientos
+    const timer = setTimeout(async () => {
+      let id: number | null = null;
+      if (text) {
+        try {
+          id = await suggestCategory(text);
+        } catch {
+          return; // es solo una ayuda: si falla, el formulario sigue como estaba
+        }
+      }
+      if (cancelled) return;
+      // Una sugerencia que ya no está en la lista (categoría recién borrada) no cuenta.
+      // Sin sugerencia se vuelve a la primera: lo que quedó elegido solo no debe quedar
+      // como si lo hubiera elegido el usuario
+      const valid = id !== null && categories.some((c) => c.id === id) ? id : null;
+      setSuggestedId(valid);
+      setChosenId(valid ?? undefined);
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [description, touched, suggestCategory, categories]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -94,6 +140,10 @@ export default function TransactionForm({
         setAmount("");
         setDate(todayISO());
         setAccountId(defaultAccountId);
+        setDescription("");
+        setChosenId(undefined);
+        setTouched(false);
+        setSuggestedId(null);
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "No se pudo guardar");
@@ -118,6 +168,7 @@ export default function TransactionForm({
         required
         maxLength={200}
         defaultValue={editing?.description}
+        onChange={(e) => setDescription(e.target.value)}
         className={`${inputClass} sm:col-span-2`}
       />
       <input
@@ -140,23 +191,43 @@ export default function TransactionForm({
         onChange={(e) => setDate(e.target.value)}
         className={inputClass}
       />
-      <select
-        name="category_id"
-        required
-        defaultValue={editing?.category_id}
-        aria-label="Categoría"
-        className={`${inputClass} ${accounts.length > 1 ? "" : "sm:col-span-2"}`}
-      >
-        {categories.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </select>
+      <div className={`flex flex-col ${accounts.length > 1 ? "" : "sm:col-span-2"}`}>
+        <select
+          name="category_id"
+          required
+          value={categoryId ?? ""}
+          onChange={(e) => {
+            setChosenId(Number(e.target.value));
+            setTouched(true);
+          }}
+          aria-label="Categoría"
+          aria-describedby={suggestCategory ? suggestionId : undefined}
+          className={showSuggestion ? suggestedClass : inputClass}
+        >
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        {/* Siempre montado (vacío si no hay sugerencia) para que el lector de pantalla
+            anuncie el cambio de categoría cuando aparece */}
+        {suggestCategory && (
+          <p id={suggestionId} aria-live="polite" className="text-xs text-emerald-700 dark:text-emerald-400">
+            {showSuggestion && (
+              <span className="mt-1 flex items-center gap-1">
+                <SparklesIcon />
+                Según tus {noun}s anteriores
+              </span>
+            )}
+          </p>
+        )}
+      </div>
       <AccountSelect
         accounts={accounts}
         defaultAccountId={editing?.account_id}
-        className={inputClass}
+        // self-start: que no se estire cuando debajo de la categoría aparece la sugerencia
+        className={`${inputClass} self-start`}
         onChange={setAccountId}
       />
 

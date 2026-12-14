@@ -374,6 +374,13 @@ function transactionsApi(path: "/expenses" | "/incomes") {
       const query = listParams(opts);
       return download(`${path}/export${query ? `?${query}` : ""}`, `${path.slice(1)}.csv`);
     },
+    /** Categoría que el usuario suele usar con una descripción así (igual, que empiece
+     * igual o con la misma primera palabra), o `null` si no hay nada parecido. Solo mira sus
+     * propios movimientos de este tipo; ver `backend/app/suggest.py`. */
+    suggestCategory: (description: string) =>
+      request<{ category_id: number | null }>(
+        `${path}/suggest-category?${new URLSearchParams({ description })}`,
+      ).then((r) => r.category_id),
     create: (data: TransactionInput) =>
       request<Transaction>(path, { method: "POST", body: JSON.stringify(data) }),
     update: (id: number, data: TransactionInput) =>
