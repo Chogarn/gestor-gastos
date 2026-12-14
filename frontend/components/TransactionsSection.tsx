@@ -20,7 +20,8 @@ import { VIEWS, View } from "@/lib/views";
 import CategoryDonutChart from "./CategoryDonutChart";
 import CategoryManager from "./CategoryManager";
 import EvolutionChart, { DEFAULT_PERIODS } from "./EvolutionChart";
-import { ChartIcon, ListIcon, RepeatIcon, TagIcon, TrendIcon } from "./icons";
+import { ChartIcon, ListIcon, RepeatIcon, TagIcon } from "./icons";
+import Modal from "./Modal";
 import MonthPicker from "./MonthPicker";
 import InstallmentSection from "./InstallmentSection";
 import { useToast } from "./Feedback";
@@ -31,17 +32,24 @@ import TransactionList from "./TransactionList";
 import TransactionModal from "./TransactionModal";
 import { useTabParam } from "@/lib/use-tab-param";
 
-type SectionTab = "grafico" | "recurrentes" | "evolucion" | "movimientos" | "categorias";
-// Mismas 5 pestañas en gastos e ingresos. "Recurrentes" en gastos también lleva las
+type SectionTab = "grafico" | "movimientos" | "recurrentes";
+// Mismas 3 pestañas en gastos e ingresos (antes eran 5 y la barra de abajo quedaba muy
+// cargada en el celular): Evolución pasó a ser una vista dentro de Gráfico y Categorías una
+// ventana que se abre desde el pie del Gráfico. "Recurrentes" en gastos también lleva las
 // compras en cuotas. Los presupuestos por categoría están en Cuentas (`AccountsView`).
 const SECTION_TABS = [
   { value: "grafico" as const, label: "Gráfico", icon: <ChartIcon /> },
-  { value: "recurrentes" as const, label: "Recurrentes", icon: <RepeatIcon /> },
-  { value: "evolucion" as const, label: "Evolución", icon: <TrendIcon /> },
   { value: "movimientos" as const, label: "Movimientos", icon: <ListIcon /> },
-  { value: "categorias" as const, label: "Categorías", icon: <TagIcon /> },
+  { value: "recurrentes" as const, label: "Recurrentes", icon: <RepeatIcon /> },
 ];
 const SECTION_TAB_VALUES: readonly SectionTab[] = SECTION_TABS.map((t) => t.value);
+
+/** Las dos vistas de la pestaña Gráfico */
+type ChartView = "categorias" | "evolucion";
+const CHART_VIEWS: { value: ChartView; label: string }[] = [
+  { value: "categorias", label: "Por categoría" },
+  { value: "evolucion", label: "Evolución" },
+];
 
 /** Espera tras la última tecla antes de pedir la lista filtrada al backend */
 const FILTER_DEBOUNCE_MS = 300;
@@ -88,6 +96,10 @@ export default function TransactionsSection({ view }: { view: View }) {
   const [error, setError] = useState("");
   const [tab, setTab] = useTabParam(SECTION_TAB_VALUES, "grafico");
   const tabsId = useId();
+  // Vive acá y no en el panel: `TabPanel` desmonta lo que no se ve
+  const [chartView, setChartView] = useState<ChartView>("categorias");
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const categoriesOpenerRef = useRef<HTMLButtonElement>(null);
   // Mismo patrón que Dashboard.tsx: la granularidad elegida puede ir un instante por
   // delante de `history` mientras se pide de nuevo, para no mezclar formatos de periodo.
   const [pendingGranularity, setPendingGranularity] = useState<Granularity>("month");
@@ -278,6 +290,43 @@ export default function TransactionsSection({ view }: { view: View }) {
       />
 
       <TabPanel id={tabsId} value="grafico" activeValue={tab}>
+        {/* Mismo estilo que el Día/Semana/Mes/Año de `EvolutionChart`: un filtro de vista
+            (`role="group"` + `aria-pressed`), no pestañas */}
+        <div
+          role="group"
+          aria-label="Vista del gráfico"
+          className="mx-auto mb-4 flex w-fit rounded-md border border-zinc-300 bg-background text-sm dark:border-zinc-700"
+        >
+          {CHART_VIEWS.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={chartView === value}
+              onClick={() => setChartView(value)}
+              className={`px-4 py-1.5 first:rounded-l-md last:rounded-r-md ${
+                chartView === value ? "bg-emerald-600 text-white" : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {chartView === "evolucion" ? (
+          <EvolutionChart
+            series={view === "expenses" ? "expense" : "income"}
+            monthHint="Pulsa un mes para ver sus categorías."
+            granularity={pendingGranularity}
+            onGranularityChange={setPendingGranularity}
+            chartGranularity={history.granularity}
+            periods={history.periods}
+            selectedMonth={month}
+            onSelectMonth={(m) => {
+              setMonth(m);
+              setChartView("categorias");
+            }}
+          />
+        ) : (
         <CategoryDonutChart
           title={config.chartTitle}
           rows={byCategory ?? []}
@@ -295,6 +344,23 @@ export default function TransactionsSection({ view }: { view: View }) {
           }
           onShowCategory={showCategory}
         />
+        )}
+
+        {/* Categorías ya no es una pestaña: se tocan poco y la barra de abajo tenía demasiados
+            botones. Queda como ventana desde acá. */}
+        <div className="mt-4 flex justify-center">
+          <button
+            ref={categoriesOpenerRef}
+            type="button"
+            onClick={() => setCategoriesOpen(true)}
+            className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
+          >
+            <span className="[&>svg]:size-4" aria-hidden="true">
+              <TagIcon />
+            </span>
+            Gestionar categorías
+          </button>
+        </div>
       </TabPanel>
 
       <TabPanel id={tabsId} value="recurrentes" activeValue={tab}>
@@ -316,19 +382,6 @@ export default function TransactionsSection({ view }: { view: View }) {
             </div>
           )}
         </div>
-      </TabPanel>
-
-      <TabPanel id={tabsId} value="evolucion" activeValue={tab}>
-        <EvolutionChart
-          series={view === "expenses" ? "expense" : "income"}
-          monthHint="Pulsa un mes para filtrar la lista."
-          granularity={pendingGranularity}
-          onGranularityChange={setPendingGranularity}
-          chartGranularity={history.granularity}
-          periods={history.periods}
-          selectedMonth={month}
-          onSelectMonth={setMonth}
-        />
       </TabPanel>
 
       <TabPanel id={tabsId} value="movimientos" activeValue={tab}>
@@ -357,8 +410,15 @@ export default function TransactionsSection({ view }: { view: View }) {
         />
       </TabPanel>
 
-      <TabPanel id={tabsId} value="categorias" activeValue={tab}>
-        <section className="rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800">
+      {categoriesOpen && (
+        <Modal
+          title={`Categorías de ${config.listTitle.toLowerCase()}`}
+          onClose={() => {
+            setCategoriesOpen(false);
+            categoriesOpenerRef.current?.focus();
+          }}
+          maxWidthClassName="max-w-lg"
+        >
           <CategoryManager
             kind={config.kind}
             categories={categories}
@@ -366,8 +426,8 @@ export default function TransactionsSection({ view }: { view: View }) {
             onDeleted={handleCategoryDeleted}
             onUnauthorized={goToLogin}
           />
-        </section>
-      </TabPanel>
+        </Modal>
+      )}
 
       <QuickAddFab
         actions={[{ label: config.newTitle, onSelect: openAdd, tone: config.kind }]}

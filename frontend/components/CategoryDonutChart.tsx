@@ -3,10 +3,10 @@ import { PreviousTotals } from "@/lib/comparison";
 import { useFormatMoney } from "@/lib/user-context";
 import { budgetLevel, budgetPercent } from "@/lib/budget";
 import BudgetBar from "./BudgetBar";
-import MonthDelta from "./MonthDelta";
 import EmptyState, { emptyStateAction } from "./EmptyState";
 import { ChartIcon } from "./icons";
 import CategoryLabel from "./CategoryLabel";
+import DeltaChip from "./DeltaChip";
 
 type Props = {
   title: string;
@@ -51,6 +51,7 @@ const STROKE = 26;
 const RADIUS = (SIZE - STROKE) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const GAP = 2; // separador entre porciones (mismo criterio que el resto de los gráficos)
+
 
 /** Gráfico circular de un desglose por categoría, con leyenda (nombre, monto y %) y, para
  * las categorías con presupuesto, una barra de cuánto se completó (mismo criterio que la
@@ -143,16 +144,13 @@ export default function CategoryDonutChart({
 
   return (
     <section className="rounded-xl border border-zinc-200/80 bg-background p-5 shadow-sm dark:border-zinc-800">
-      {/* En pantallas estrechas la leyenda va debajo, a todo el ancho, para que no
-          se corten los nombres de categoría. Centrado con un ancho máximo para que no
-          quede estirado en tarjetas anchas (la tarjeta ocupa el mismo ancho que el
-          resto de la página, ver `TransactionsSection.tsx`). */}
-      <div className="mx-auto flex max-w-md flex-col items-center gap-4 sm:flex-row sm:gap-6">
+      {/* La torta es lo principal: arriba, centrada y grande en todos los tamaños; la
+          leyenda va debajo (en dos columnas desde `sm`, para que no quede tan larga). Antes
+          en la compu iba chica a la izquierda de la lista y se perdía. */}
+      <div className="flex flex-col items-center">
         <svg
           viewBox={`0 0 ${SIZE} ${SIZE}`}
-          width={SIZE}
-          height={SIZE}
-          className="shrink-0"
+          className="size-56 shrink-0 sm:size-64"
           role="img"
           aria-label={`${title}: ${formatMoney(total)} en total`}
         >
@@ -185,99 +183,102 @@ export default function CategoryDonutChart({
           </g>
           <text
             x={SIZE / 2}
-            y={SIZE / 2}
+            y={SIZE / 2 - 9}
             textAnchor="middle"
             dominantBaseline="middle"
-            className="fill-current text-sm font-semibold"
+            className="fill-zinc-500 text-[7px] dark:fill-zinc-400"
+          >
+            Total
+          </text>
+          <text
+            x={SIZE / 2}
+            y={SIZE / 2 + 5}
+            textAnchor="middle"
+            dominantBaseline="middle"
+            className="fill-current text-[13px] font-semibold"
           >
             {formatMoney(total)}
           </text>
         </svg>
 
-        <div className="w-full min-w-0 flex-1">
         {comparison && (
-          <p className="mb-3 text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
             Variación vs. {comparison.previous.label}
           </p>
         )}
-        <ul className="space-y-3 text-sm">
-          {arcs.map((a) => {
-            const budget = a.categoryId != null ? budgetById.get(a.categoryId) : undefined;
-            const categoryId = a.categoryId;
-            const rowContent = (
-              <>
-                <span
-                  aria-hidden="true"
-                  className="size-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: a.color }}
-                />
-                <span className="min-w-0 flex-1 truncate">
-                  <CategoryLabel name={a.label} icon={a.icon} />
-                </span>
-                <span className="flex shrink-0 items-baseline gap-3">
-                  <span className="text-right font-medium tabular-nums">
-                    {formatMoney(a.amount)}
-                  </span>
-                  <span className="w-9 text-right text-zinc-500 tabular-nums dark:text-zinc-400">
-                    {a.pct}%
-                  </span>
-                </span>
-              </>
-            );
-            return (
-              <li key={a.label}>
-                {/* Toda la fila es el botón. "Otras categorías" mezcla varias, así que no
-                    tiene una sola a la que llevar: queda como texto. */}
-                {onShowCategory && categoryId != null ? (
-                  <button
-                    type="button"
-                    onClick={() => onShowCategory(categoryId)}
-                    title={`Ver los movimientos de ${a.label}`}
-                    className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-zinc-100 dark:hover:bg-zinc-900"
-                  >
-                    {rowContent}
-                    <span aria-hidden="true" className="shrink-0 text-zinc-400">
-                      ›
-                    </span>
-                  </button>
-                ) : (
-                  <div className="flex items-center gap-2">{rowContent}</div>
-                )}
-                {comparison && (
-                  <div className="pl-4.5">
-                    <MonthDelta
-                      current={a.amount}
-                      previous={previousOf(a.categoryId)}
-                      label={comparison.previous.label}
-                      upIsGood={comparison.upIsGood}
-                      showPrevious
-                      hideLabel
-                      emptyText={`Sin ${comparison.noun} en ese período`}
-                    />
-                  </div>
-                )}
-                {/* Sin texto al lado, la barra se confundía con el % del total (una
-                    categoría chica con presupuesto chico tenía la barra más larga). */}
-                {budget != null && (
-                  <div className="mt-1.5 pl-4.5">
-                    <BudgetBar spent={a.amount} budget={budget} label={`Presupuesto de ${a.label}`} />
-                    <p
-                      className={`mt-1 text-xs tabular-nums ${
-                        budgetLevel(a.amount, budget) === "reached" ? "text-red-600 dark:text-red-400" : "text-zinc-500 dark:text-zinc-400"
-                      }`}
-                    >
-                      {budgetPercent(a.amount, budget)}% del presupuesto de {formatMoney(budget)}
-                    </p>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        </div>
       </div>
+
+      {/* Una sola línea por categoría (punto, nombre, variación si la hubo, monto y %):
+          antes cada fila tenía además una línea "Igual (500,00 €)" y una flechita, y la
+          lista se volvía ruidosa en el celular. Tocar la fila sigue abriendo Movimientos. */}
+      <ul className="mx-auto mt-4 grid max-w-3xl gap-x-8 gap-y-1 text-sm sm:grid-cols-2">
+        {arcs.map((a) => {
+          const budget = a.categoryId != null ? budgetById.get(a.categoryId) : undefined;
+          const categoryId = a.categoryId;
+          const rowContent = (
+            <>
+              <span
+                aria-hidden="true"
+                className="size-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: a.color }}
+              />
+              <span className="min-w-0 flex-1 truncate">
+                <CategoryLabel name={a.label} icon={a.icon} />
+              </span>
+              {comparison && (
+                <DeltaChip
+                  current={a.amount}
+                  previous={previousOf(a.categoryId)}
+                  upIsGood={comparison.upIsGood}
+                  label={comparison.previous.label}
+                />
+              )}
+              <span className="shrink-0 text-right font-medium tabular-nums">
+                {formatMoney(a.amount)}
+              </span>
+              <span className="w-9 shrink-0 text-right text-zinc-500 tabular-nums dark:text-zinc-400">
+                {a.pct}%
+              </span>
+            </>
+          );
+          return (
+            <li key={a.label} className="min-w-0">
+              {/* Toda la fila es el botón. "Otras categorías" mezcla varias, así que no
+                  tiene una sola a la que llevar: queda como texto. */}
+              {onShowCategory && categoryId != null ? (
+                <button
+                  type="button"
+                  onClick={() => onShowCategory(categoryId)}
+                  title={`Ver los movimientos de ${a.label}`}
+                  className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                >
+                  {rowContent}
+                </button>
+              ) : (
+                <div className="flex items-center gap-2 py-2">{rowContent}</div>
+              )}
+              {/* Sin texto al lado, la barra se confundía con el % del total (una
+                  categoría chica con presupuesto chico tenía la barra más larga). */}
+              {budget != null && (
+                <div className="mb-1 flex items-center gap-2 pl-4.5">
+                  <div className="flex-1">
+                    <BudgetBar thin spent={a.amount} budget={budget} label={`Presupuesto de ${a.label}`} />
+                  </div>
+                  <span
+                    className={`shrink-0 text-xs tabular-nums ${
+                      budgetLevel(a.amount, budget) === "reached" ? "text-red-600 dark:text-red-400" : "text-zinc-500 dark:text-zinc-400"
+                    }`}
+                  >
+                    {budgetPercent(a.amount, budget)}% de {formatMoney(budget)}
+                  </span>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
       {comparison && gone.length > 0 && (
-        <p className="mx-auto mt-4 max-w-md border-t border-zinc-200 pt-3 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+        <p className="mx-auto mt-4 max-w-3xl border-t border-zinc-200 pt-3 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
           Sin {comparison.noun} este mes, pero sí en {comparison.previous.label}:{" "}
           {gone.map((g, i) => (
             <span key={g.name}>
