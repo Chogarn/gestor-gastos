@@ -15,6 +15,8 @@ export type User = {
   currency: string;
   /** Dólar para convertir entre pesos argentinos y dólares (ver `DOLLAR_TYPES`) */
   dollar_rate: DollarType;
+  /** Usuario temporal del modo demo (se borra al cerrar sesión o a las 24 h) */
+  is_demo: boolean;
   /** ISO 8601 */
   created_at: string | null;
 };
@@ -407,6 +409,10 @@ export const api = {
       body: JSON.stringify({ email, password }),
     }),
   logout: () => request<void>("/auth/logout", { method: "POST" }),
+  /** Si el servidor está en modo demo (ver `backend/app/demo.py`) */
+  config: () => request<{ demo: boolean }>("/config"),
+  /** Crea un usuario demo con datos de ejemplo y abre su sesión */
+  startDemo: () => request<User>("/auth/demo", { method: "POST" }),
 
   profile: () => request<Profile>("/profile"),
   updateProfile: (fields: { name: string; currency: string; dollar_rate: DollarType }) =>

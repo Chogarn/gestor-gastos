@@ -1,6 +1,6 @@
 import re
 
-from flask import Blueprint, g, jsonify, request, session
+from flask import Blueprint, current_app, g, jsonify, request, session
 from flask_limiter.util import get_remote_address
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -8,6 +8,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from .. import db, limiter
 from ..auth import require_login, session_user, start_session
 from ..accounts import seed_account
+from ..demo import create_demo_user, delete_expired_demos, delete_users
 from ..models import Account, Category, Expense, Income, User
 from ..schemas import ValidationError, password_error
 from ..seed import seed_categories
@@ -46,6 +47,11 @@ def _account_key():
 @bp.post("/auth/register")
 @limiter.limit("20 per minute")  # contador compartido: solo frena inundaciones de altas
 def register():
+    if current_app.config["DEMO_MODE"]:
+        # En la demo pública solo se entra con usuarios temporales: así nadie carga datos
+        # reales en un servidor de muestra
+        return jsonify(errors={"auth": "Esta es una demo: el registro está cerrado"}), 403
+
     email, password = _credentials(request.get_json(silent=True))
 
     errors = {}
@@ -79,6 +85,27 @@ def register():
     return jsonify(user.to_dict()), 201
 
 
+@bp.post("/auth/demo")
+@limiter.limit("10 per minute")  # contador compartido (todos llegan por el proxy de Next)
+def demo():
+    """Crea un usuario demo con datos de ejemplo y le abre la sesión (ver app/demo.py)."""
+    config = current_app.config
+    if not config["DEMO_MODE"]:
+        return jsonify(errors={"not_found": "No encontrado"}), 404
+
+    # Limpieza perezosa, sin tareas programadas: cada demo nueva se lleva las vencidas
+    delete_expired_demos(config["DEMO_TTL_HOURS"])
+    if User.query.filter_by(is_demo=True).count() >= config["DEMO_MAX_USERS"]:
+        return (
+            jsonify(errors={"demo": "La demo está llena en este momento, prueba en un rato"}),
+            503,
+        )
+
+    user = create_demo_user()
+    start_session(user)
+    return jsonify(user.to_dict()), 201
+
+
 @bp.post("/auth/login")
 @limiter.limit("10 per minute", key_func=_account_key)  # fuerza bruta contra una cuenta
 @limiter.limit("200 per minute")  # contador compartido: frena probar una clave en muchas cuentas
@@ -98,7 +125,11 @@ def logout():
     # copia (robada, o en otro dispositivo) seguiría valiendo. Subir la versión las invalida
     # todas: cerrar sesión cierra la sesión en todos los dispositivos.
     if (user := session_user()) is not None:
-        user.session_version += 1
+        if user.is_demo:
+            # Nadie puede volver a entrar a un usuario demo: se borra con sus datos
+            delete_users([user.id])
+        else:
+            user.session_version += 1
         db.session.commit()
     session.clear()
     return "", 204

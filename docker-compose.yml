@@ -24,6 +24,10 @@ services:
       SECRET_KEY: ${SECRET_KEY:?Define SECRET_KEY en el archivo .env}
       # Ponlo en true cuando sirvas la app por HTTPS
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      # Modo demo (ver .env.example): solo en una instancia de muestra
+      DEMO_MODE: ${DEMO_MODE:-false}
+      DEMO_TTL_HOURS: ${DEMO_TTL_HOURS:-24}
+      DEMO_MAX_USERS: ${DEMO_MAX_USERS:-200}
     depends_on:
       db:
         condition: service_healthy

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { REPO_URL, useDemoMode } from "@/lib/demo";
 
 const buttonBase = "rounded-md px-4 py-2 text-sm font-medium";
 
@@ -10,6 +11,7 @@ const buttonBase = "rounded-md px-4 py-2 text-sm font-medium";
 export default function LandingNav() {
   // undefined mientras se comprueba, para no mostrar botones equivocados por un instante
   const [loggedIn, setLoggedIn] = useState<boolean | undefined>(undefined);
+  const demo = useDemoMode();
 
   useEffect(() => {
     api
@@ -39,7 +41,18 @@ export default function LandingNav() {
             Ir a mi panel
           </Link>
         )}
-        {loggedIn === false && (
+        {/* En modo demo el registro está cerrado: el botón de la demo está en la portada */}
+        {loggedIn === false && demo === true && (
+          <a
+            href={REPO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`${buttonBase} hover:bg-zinc-100 dark:hover:bg-zinc-900`}
+          >
+            Ver el código
+          </a>
+        )}
+        {loggedIn === false && demo === false && (
           <>
             <Link
               href="/login"

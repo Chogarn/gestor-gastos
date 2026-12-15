@@ -7,6 +7,7 @@ import { User, api, isUnauthorized } from "@/lib/api";
 import { UserProvider } from "@/lib/user-context";
 import { VIEWS } from "@/lib/views";
 import { FeedbackProvider } from "./Feedback";
+import { InfoIcon } from "./icons";
 import { Loading, Skeleton } from "./Skeleton";
 import ThemeToggle from "./ThemeToggle";
 import UserMenu from "./UserMenu";
@@ -59,6 +60,29 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <UserProvider value={{ user, setUser }}>
+      {user.is_demo && (
+        // Usuario temporal del modo demo (ver backend/app/demo.py): que quede claro que los
+        // datos no son reales y cómo salir. Salir borra el usuario y sus datos. Va arriba de
+        // la cabecera: debajo, la solapa de la página actual se abriría a la franja y no al contenido.
+        <div className="border-b border-amber-200 bg-amber-50 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+          <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-6 py-2">
+            <p className="flex items-center gap-2">
+              <InfoIcon />
+              {/* En el teléfono, versión corta: la larga ocupaba tres líneas */}
+              <span className="sm:hidden">Demo · se borra en 24 h</span>
+              <span className="hidden sm:inline">Estás en la demo: datos de ejemplo que se borran en 24 h.</span>
+            </p>
+            <button
+              type="button"
+              onClick={logout}
+              className="shrink-0 font-medium underline underline-offset-2 hover:text-amber-700 dark:hover:text-amber-300"
+            >
+              <span className="sm:hidden">Salir</span>
+              <span className="hidden sm:inline">Salir de la demo</span>
+            </button>
+          </div>
+        </div>
+      )}
       <header className="border-b border-zinc-200 bg-background dark:border-zinc-800">
         {/* Grid de 3 columnas (logo / nav / cuenta) en vez de `justify-between`, para que
             la navegación quede centrada de verdad — con `justify-between` el hijo del

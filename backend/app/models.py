@@ -50,6 +50,9 @@ class User(db.Model):
     # Va dentro de la cookie de sesión; cerrar sesión lo incrementa y así invalida las
     # cookies emitidas antes (también una robada), aunque la cookie siga firmada.
     session_version = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+    # Usuario temporal del modo demo (app/demo.py): lo crea el botón "Probar la demo" con
+    # datos de ejemplo y se borra al cerrar sesión o pasadas DEMO_TTL_HOURS.
+    is_demo = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
     created_at = db.Column(
         db.DateTime(timezone=True), nullable=False, server_default=db.func.now()
     )
@@ -61,6 +64,7 @@ class User(db.Model):
             "name": self.name,
             "currency": self.currency,
             "dollar_rate": self.dollar_rate,
+            "is_demo": self.is_demo,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 

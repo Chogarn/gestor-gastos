@@ -185,3 +185,33 @@ export function SparklesIcon() {
     </svg>
   );
 }
+
+/** Reproducir: "Probar la demo" */
+export function PlayIcon() {
+  return (
+    <svg {...common}>
+      <polygon points="6 3 20 12 6 21 6 3" />
+    </svg>
+  );
+}
+
+/** Código fuente: "Ver el código" (no es el logo de GitHub, para no usar marcas ajenas) */
+export function CodeIcon() {
+  return (
+    <svg {...common}>
+      <polyline points="16 18 22 12 16 6" />
+      <polyline points="8 6 2 12 8 18" />
+    </svg>
+  );
+}
+
+/** Información: la franja del modo demo */
+export function InfoIcon() {
+  return (
+    <svg {...common}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 16v-4" />
+      <path d="M12 8h.01" />
+    </svg>
+  );
+}

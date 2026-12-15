@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import DemoActions from "@/components/DemoActions";
 import LandingNav from "@/components/LandingNav";
 
 export const metadata: Metadata = {
@@ -32,11 +32,6 @@ const STEPS = [
   { title: "Registra tus movimientos", text: "Ingresos y gastos, con su categoría y su fecha." },
   { title: "Revisa tu balance", text: "El panel te muestra el resumen del mes y cómo evolucionas." },
 ];
-
-const primaryLink =
-  "rounded-md bg-emerald-600 px-6 py-3 text-base font-medium text-white hover:bg-emerald-700";
-const secondaryLink =
-  "rounded-md border border-zinc-300 px-6 py-3 text-base font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900";
 
 /** Vista previa ilustrativa del panel (datos de ejemplo, no reales). */
 function PreviewCard() {
@@ -95,13 +90,8 @@ export default function LandingPage() {
               Registra tus ingresos y gastos, organízalos por categorías y descubre cada mes cuánto te
               queda. Simple, rápido y privado.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/register" className={primaryLink}>
-                Crear cuenta
-              </Link>
-              <Link href="/login" className={secondaryLink}>
-                Iniciar sesión
-              </Link>
+            <div className="mt-8">
+              <DemoActions variant="hero" signupLabel="Crear cuenta" loginLabel="Iniciar sesión" />
             </div>
           </div>
           <div className="flex justify-center md:justify-end">
@@ -150,20 +140,8 @@ export default function LandingPage() {
         <section className="mx-auto w-full max-w-5xl px-6 pb-20">
           <div className="rounded-2xl bg-emerald-600 px-6 py-12 text-center text-white">
             <h2 className="text-2xl font-semibold">¿Listo para ordenar tus finanzas?</h2>
-            <p className="mt-2 text-emerald-50">Crear tu cuenta lleva menos de un minuto.</p>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link
-                href="/register"
-                className="rounded-md bg-white px-6 py-3 text-base font-medium text-emerald-700 hover:bg-emerald-50"
-              >
-                Crear cuenta
-              </Link>
-              <Link
-                href="/login"
-                className="rounded-md border border-white/60 px-6 py-3 text-base font-medium hover:bg-emerald-700"
-              >
-                Ya tengo cuenta
-              </Link>
+            <div className="mt-6">
+              <DemoActions variant="banner" signupLabel="Crear cuenta" loginLabel="Ya tengo cuenta" />
             </div>
           </div>
         </section>

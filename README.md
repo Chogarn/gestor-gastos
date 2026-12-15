@@ -147,6 +147,7 @@ Variables del archivo `.env` (ver `.env.example`):
 - `SESSION_COOKIE_SECURE`: `true` cuando la app se sirve por HTTPS (en producción se fuerza).
 - `DOMAIN`: dominio público, solo para `docker-compose.prod.yml`.
 - `EXCHANGE_RATES_ONLINE`: `false` para no consultar cotizaciones en internet (solo se usan las guardadas o las escritas a mano).
+- `DEMO_MODE`: `true` solo en una instancia pública de muestra, nunca en la que tiene datos reales. La portada muestra "Probar la demo", que crea un usuario temporal con seis meses de datos de ejemplo y entra sin registrarse; cada visitante tiene su propia copia y el registro queda cerrado. Los usuarios demo se borran al cerrar sesión y, pasadas `DEMO_TTL_HOURS` (24), la próxima vez que alguien entra a la demo; `flask limpiar-demos` los borra a mano. `DEMO_MAX_USERS` (200) limita cuántos hay a la vez.
 
 `BACKEND_URL` es un argumento de *build* del frontend (ver `docker-compose.yml`): cambiarlo requiere reconstruir la imagen.
 

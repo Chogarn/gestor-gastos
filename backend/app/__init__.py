@@ -26,6 +26,13 @@ def create_app(config=None):
         RATELIMIT_STORAGE_URI="memory://",
         # Pedir cotizaciones a las APIs públicas (app/rates.py); los tests lo apagan
         EXCHANGE_RATES_ONLINE=os.environ.get("EXCHANGE_RATES_ONLINE", "true").lower() != "false",
+        # Modo demo (app/demo.py): botón "Probar la demo" con usuarios temporales y registro
+        # cerrado. Para publicar la app como muestra, nunca en la instancia con datos reales.
+        DEMO_MODE=os.environ.get("DEMO_MODE", "").lower() == "true",
+        # Horas que vive un usuario demo antes de borrarse
+        DEMO_TTL_HOURS=int(os.environ.get("DEMO_TTL_HOURS", "24")),
+        # Tope de usuarios demo vivos a la vez: frena que alguien llene el disco
+        DEMO_MAX_USERS=int(os.environ.get("DEMO_MAX_USERS", "200")),
     )
     if config:
         app.config.update(config)
@@ -73,6 +80,19 @@ def create_app(config=None):
     @app.get("/api/health")
     def health():
         return jsonify(status="ok")
+
+    @app.get("/api/config")
+    def public_config():
+        """Lo que el frontend necesita saber antes de iniciar sesión (botón de demo)."""
+        return jsonify(demo=app.config["DEMO_MODE"])
+
+    @app.cli.command("limpiar-demos")
+    def limpiar_demos():
+        """Borra los usuarios demo que pasaron DEMO_TTL_HOURS."""
+        from .demo import delete_expired_demos
+
+        count = delete_expired_demos(app.config["DEMO_TTL_HOURS"])
+        print(f"Usuarios demo borrados: {count}")
 
     @app.errorhandler(404)
     def not_found(_err):
