@@ -125,6 +125,7 @@ docs/           referencia de la API y capturas
 
 - [Referencia de la API](docs/API.md): todas las rutas, parámetros y respuestas.
 - [Despliegue con HTTPS](deploy/README.md): servidor con Caddy y certificado automático.
+- [Demo pública en Vercel + Neon](deploy/VERCEL.md): la instancia de muestra, gratis y sin servidor propio.
 - **Copias de seguridad:** `scripts/backup.sh` vuelca la base de datos comprimida (opcionalmente cifrada con gpg) y borra las antiguas; `scripts/restore.sh <archivo>` la restaura (sobrescribe la base de datos, pide confirmación).
 
 ## Cómo funciona por dentro

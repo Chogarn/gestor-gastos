@@ -1,0 +1,15 @@
+# Lo que nunca se sube a Vercel con `vercel deploy` desde esta carpeta.
+# (Con la integración de GitHub solo se usa lo que está en el repositorio.)
+.env
+.env.*
+!.env.example
+backups/
+/PENDIENTES.md
+/AGENTS.md
+**/node_modules/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+frontend/.next/
+backend/instance/
+*.db

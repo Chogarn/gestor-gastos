@@ -7,6 +7,11 @@ const backendUrl = process.env.BACKEND_URL ?? "http://localhost:5000";
 
 const isDev = process.env.NODE_ENV === "development";
 
+// En Vercel (deploy/VERCEL.md) el reparto lo hace vercel.json: /api va directo al servicio
+// de Flask y nunca llega a Next, así que ni el reenvío ni la salida "standalone" (la que
+// usa la imagen de Docker) hacen falta ahí. Vercel define VERCEL=1 durante el build.
+const onVercel = Boolean(process.env.VERCEL);
+
 // CSP sin nonces (ver la guía de CSP en node_modules/next/dist/docs): los nonces obligan a
 // renderizar todas las páginas de forma dinámica. 'unsafe-inline' en scripts hace falta por
 // el script del tema en app/layout.tsx y los scripts inline de Next; aun así se bloquea
@@ -35,13 +40,14 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  ...(onVercel ? {} : { output: "standalone" as const }),
   // No anunciar "X-Powered-By: Next.js"
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
   async rewrites() {
+    if (onVercel) return [];
     return [{ source: "/api/:path*", destination: `${backendUrl}/api/:path*` }];
   },
 };

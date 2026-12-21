@@ -1,0 +1,95 @@
+# Demo pública en Vercel + Neon (gratis)
+
+Alternativa al servidor con Caddy ([README.md](README.md)) pensada para la **demo del CV**:
+Vercel corre el frontend y el backend, Neon pone la base Postgres, y ambos tienen plan
+gratuito. No hace falta alquilar un servidor ni comprar un dominio (Vercel da
+`<proyecto>.vercel.app` con HTTPS).
+
+> **Solo para la instancia de demostración**, con la base vacía y `DEMO_MODE=true`. Tus datos
+> reales siguen en tu PC con Docker; nunca apuntes esta instancia a esa base.
+
+## Cómo está armado
+
+`vercel.json` (en la raíz) usa **Vercel Services** (en beta): un solo proyecto con dos
+servicios que se publican juntos, bajo la misma dirección.
+
+- `/api/...` → servicio `backend`: la app Flask (`backend/wsgi.py`, `wsgi:app`) como función
+  Python. Las rutas ya empiezan con `/api`, así que no se reescribe nada.
+- Todo lo demás → servicio `frontend`: Next.js.
+
+Al ser el mismo origen, la cookie de sesión funciona igual que con Docker y no hace falta CORS.
+`frontend/next.config.ts` detecta Vercel (`VERCEL=1`) y no usa su reenvío de `/api` ni la
+salida `standalone` de la imagen Docker. El backend, con `VERCEL=1`:
+
+- convierte la URL de Neon (`postgresql://...`) al driver que usa el proyecto (psycopg 3),
+- revisa cada conexión antes de usarla (la función se congela entre peticiones),
+- si la URL es la del *pooler* de Neon (`-pooler.` en el host), desactiva las sentencias
+  preparadas, que PgBouncer en modo transacción no soporta bien,
+- activa la cookie `Secure` (todo es HTTPS) y se niega a arrancar sin `DATABASE_URL`
+  (el disco de Vercel no persiste, SQLite no sirve).
+
+Docker no usa nada de esto: `vercel.json` y `.vercelignore` le son indiferentes.
+
+## Pasos
+
+### 1. Base de datos en Neon
+
+1. Crea un proyecto **nuevo** en Neon (por ejemplo `gestor-gastos-demo`), región cercana a la
+   de Vercel (por defecto Vercel usa `iad1`, Washington: elige `us-east-1` o `us-east-2`).
+2. Copia dos cadenas de conexión desde *Connect*:
+   - la **pooled** (host con `-pooler`): la usa la app en Vercel,
+   - la **directa** (sin `-pooler`): solo para correr las migraciones.
+
+### 2. Migraciones (desde tu PC, una vez y después de cada migración nueva)
+
+Con la imagen del backend de Docker (`--build` la rehace con el código actual) y la cadena **directa**, desde
+la raíz del repo. `--no-deps` hace que no levante ninguna base local: solo habla con Neon. `-p gestordemo` usa
+una imagen aparte, así no se toca la de tu instalación real (que aplica migraciones al arrancar).
+
+```powershell
+docker compose -p gestordemo run --build --rm --no-deps -e DATABASE_URL="postgresql://usuario:clave@ep-xxx.region.aws.neon.tech/neondb?sslmode=require" backend flask db upgrade
+```
+
+No se corren en el build de Vercel a propósito: si una migración falla, prefiero verlo en mi
+consola antes de que haya una versión publicada a medias.
+
+### 3. Proyecto en Vercel
+
+1. *Add New → Project* e importa el repositorio de GitHub. Deja el *Root Directory* en la raíz:
+   Vercel lee `vercel.json` y arma los dos servicios.
+2. Variables de entorno (*Settings → Environment Variables*), para *Production*:
+
+   | Variable | Valor |
+   | --- | --- |
+   | `DATABASE_URL` | la cadena **pooled** de Neon |
+   | `SECRET_KEY` | una nueva: `python -c "import secrets; print(secrets.token_hex(32))"` |
+   | `DEMO_MODE` | `true` |
+   | `DEMO_TTL_HOURS` | `24` (opcional) |
+   | `DEMO_MAX_USERS` | `200` (opcional; el plan gratis de Neon tiene 0,5 GB) |
+
+3. *Deploy*. Al terminar, abre `https://<proyecto>.vercel.app`: tiene que aparecer
+   **"Probar la demo"**. Comprueba también `https://<proyecto>.vercel.app/api/health`.
+
+Cada push a `main` vuelve a publicar. Si una versión sale mal, *Deployments → Instant
+Rollback* vuelve a la anterior (frontend y backend juntos).
+
+## Diferencias con Docker
+
+- **Límite de intentos de login**: Flask-Limiter guarda la cuenta en memoria, y en Vercel cada
+  instancia de la función tiene la suya, así que el límite es más flojo. En la demo no hay
+  registro ni contraseñas que adivinar (los usuarios demo tienen una al azar), así que alcanza.
+  Si algún día se publica una instancia con usuarios reales aquí, haría falta un almacén
+  compartido (Redis) en `RATELIMIT_STORAGE_URI`.
+- **Limpieza de demos**: sigue siendo perezosa, al crear una demo nueva (no hay cron). Para
+  borrarlas a mano, el mismo comando de las migraciones con `flask limpiar-demos` al final.
+- **Primera petición lenta**: Neon gratis suspende la base tras unos minutos sin uso y la
+  función de Python también arranca en frío; la primera visita puede tardar unos segundos.
+- **Cotizaciones**: igual que en Docker; en la demo todo está en la moneda principal.
+
+## Si Services diera problemas (está en beta)
+
+Plan B: dos proyectos de Vercel desde el mismo repo, uno con *Root Directory* `frontend` y
+otro con `backend` (este último con las variables de la tabla). En el del frontend, definir
+`BACKEND_URL=https://<proyecto-backend>.vercel.app` y quitar la condición `onVercel` del
+reenvío en `next.config.ts`, para que Next siga haciendo de proxy y la cookie siga siendo del
+mismo origen.
