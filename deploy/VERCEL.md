@@ -73,6 +73,18 @@ consola antes de que haya una versión publicada a medias.
 Cada push a `main` vuelve a publicar. Si una versión sale mal, *Deployments → Instant
 Rollback* vuelve a la anterior (frontend y backend juntos).
 
+## Instancia con usuarios reales
+
+El mismo código sirve para una segunda instancia sin `DEMO_MODE`, con **otro** proyecto de Neon,
+otro de Vercel y otra `SECRET_KEY`. Antes de abrirla falta un límite de intentos compartido
+(ver más abajo). Variables además de `DATABASE_URL` y `SECRET_KEY`:
+
+| Variable | Valor |
+| --- | --- |
+| `INVITED_EMAILS` | quién puede registrarse, separados por comas (en Vercel el registro es por invitación por defecto; `REGISTRATION=open` lo abre) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | servidor de correo (puerto 587 o 465). Sin él no arranca |
+| `APP_URL` | la dirección pública. Opcional si el proyecto expone `VERCEL_PROJECT_PRODUCTION_URL` |
+
 ## Diferencias con Docker
 
 - **Límite de intentos de login**: Flask-Limiter guarda la cuenta en memoria, y en Vercel cada

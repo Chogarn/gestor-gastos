@@ -62,13 +62,13 @@ def age(user_id, hours):
 
 
 def test_sin_modo_demo_no_hay_endpoint(app):
-    assert app.test_client().get("/api/config").json == {"demo": False}
+    assert app.test_client().get("/api/config").json == {"demo": False, "registration": "open"}
     assert app.test_client().post("/api/auth/demo").status_code == 404
     assert User.query.count() == 0
 
 
 def test_config_avisa_el_modo_demo(demo_app):
-    assert demo_app.test_client().get("/api/config").json == {"demo": True}
+    assert demo_app.test_client().get("/api/config").json == {"demo": True, "registration": "closed"}
 
 
 def test_la_demo_crea_un_usuario_con_datos_y_abre_sesion(demo_app):

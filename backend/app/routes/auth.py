@@ -1,4 +1,5 @@
 import re
+import time
 
 from flask import Blueprint, current_app, g, jsonify, request, session
 from flask_limiter.util import get_remote_address
@@ -7,11 +8,19 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from .. import db, limiter
 from ..auth import require_login, session_user, start_session
-from ..accounts import seed_account
 from ..demo import create_demo_user, delete_expired_demos, delete_users
-from ..models import Account, Category, Expense, Income, User
+from ..models import User
 from ..schemas import ValidationError, password_error
-from ..seed import seed_categories
+from ..verification import (
+    RESET,
+    VERIFY,
+    activate,
+    delete_stale_signups,
+    send_already_registered,
+    send_reset,
+    send_verification,
+    user_from_token,
+)
 
 bp = Blueprint("auth", __name__)
 
@@ -44,13 +53,49 @@ def _account_key():
     return f"cuenta:{email}" if email else get_remote_address()
 
 
+def _limit_mail(view):
+    """Límites de los endpoints que mandan correos, compartidos entre todos ellos: por
+    destinatario (que nadie le llene la casilla a otro) y en total (la cuota del proveedor).
+    Solo cuentan los pedidos aceptados: equivocarse en el formulario no gasta intentos."""
+
+    def accepted(response):
+        return response.status_code == 202
+
+    view = limiter.shared_limit(
+        "5 per hour", scope="correos-cuenta", key_func=_account_key, deduct_when=accepted
+    )(view)
+    return limiter.shared_limit(
+        "100 per hour", scope="correos-total", key_func=lambda: "todos", deduct_when=accepted
+    )(view)
+
+
+# Cuando el correo se manda antes de responder (Vercel), todas las respuestas tardan al menos
+# esto: si no, la demora delataría a qué emails se les mandó algo.
+MIN_SYNC_MAIL_SECONDS = 2.5
+
+
+def _accepted(started):
+    """La misma respuesta haya o no haya habido correo: no revela qué emails tienen cuenta."""
+    config = current_app.config
+    if config["SMTP_HOST"] and not config["MAIL_ASYNC"]:
+        time.sleep(max(0, started + MIN_SYNC_MAIL_SECONDS - time.monotonic()))
+    return jsonify(verification_pending=True), 202
+
+
 @bp.post("/auth/register")
 @limiter.limit("20 per minute")  # contador compartido: solo frena inundaciones de altas
+@_limit_mail
 def register():
-    if current_app.config["DEMO_MODE"]:
+    """Crea una cuenta. Con EMAIL_VERIFICATION no abre la sesión: manda el enlace para
+    confirmar el correo y responde siempre lo mismo (202)."""
+    started = time.monotonic()
+    config = current_app.config
+    if config["DEMO_MODE"]:
         # En la demo pública solo se entra con usuarios temporales: así nadie carga datos
         # reales en un servidor de muestra
         return jsonify(errors={"auth": "Esta es una demo: el registro está cerrado"}), 403
+    if config["REGISTRATION"] == "closed":
+        return jsonify(errors={"auth": "El registro está cerrado"}), 403
 
     email, password = _credentials(request.get_json(silent=True))
 
@@ -62,27 +107,98 @@ def register():
     if errors:
         raise ValidationError(errors)
 
-    if User.query.filter_by(email=email).first():
-        return jsonify(errors={"email": "Ya existe una cuenta con ese email"}), 409
+    verify = config["EMAIL_VERIFICATION"]
+    # Antes de mirar si existe: calcular el hash tarda, y se notaría cuándo no se hizo
+    password_hash = generate_password_hash(password)
+    if config["REGISTRATION"] == "invite" and email not in config["INVITED_EMAILS"]:
+        if verify:
+            return _accepted(started)
+        return jsonify(errors={"auth": "El registro es solo por invitación"}), 403
 
-    is_first_user = User.query.first() is None
-    user = User(email=email, password_hash=generate_password_hash(password))
-    db.session.add(user)
+    delete_stale_signups()
+    user = User.query.filter_by(email=email).first()
+    if user is not None:
+        if not verify:
+            return jsonify(errors={"email": "Ya existe una cuenta con ese email"}), 409
+        if user.email_verified:
+            send_already_registered(user)
+            return _accepted(started)
+        # Alta sin confirmar: vale la contraseña nueva y los enlaces anteriores dejan de servir
+        user.password_hash = password_hash
+    else:
+        user = User(email=email, password_hash=password_hash)
+        db.session.add(user)
     try:
         db.session.flush()
-        if is_first_user:
-            # Los datos anteriores a las cuentas pasan a ser de la primera persona registrada
-            for model in (Account, Category, Expense, Income):
-                model.query.filter(model.user_id.is_(None)).update({"user_id": user.id})
-        seed_categories(user.id)
-        seed_account(user.id)
+        if not verify:
+            activate(user)
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
+        if verify:  # dos altas a la vez: la otra ya mandó su correo
+            return _accepted(started)
         return jsonify(errors={"email": "Ya existe una cuenta con ese email"}), 409
 
+    if verify:
+        send_verification(user)
+        return _accepted(started)
     start_session(user)
     return jsonify(user.to_dict()), 201
+
+
+@bp.post("/auth/resend-verification")
+@limiter.limit("20 per minute")
+@_limit_mail
+def resend_verification():
+    started = time.monotonic()
+    email, _ = _credentials(request.get_json(silent=True))
+    user = User.query.filter_by(email=email).first()
+    if user is not None and not user.email_verified:
+        send_verification(user)
+    return _accepted(started)
+
+
+@bp.post("/auth/verify-email")
+@limiter.limit("60 per minute")
+def verify_email():
+    """Confirma el correo. No abre la sesión: quien confirma tiene que saber la contraseña,
+    por si el alta la hizo otra persona con su email."""
+    data = request.get_json(silent=True) or {}
+    user = user_from_token(data.get("token"), VERIFY)
+    if user is None:
+        return jsonify(errors={"token": "El enlace no es válido o ya venció"}), 400
+    activate(user)
+    db.session.commit()
+    return "", 204
+
+
+@bp.post("/auth/forgot-password")
+@limiter.limit("20 per minute")
+@_limit_mail
+def forgot_password():
+    started = time.monotonic()
+    email, _ = _credentials(request.get_json(silent=True))
+    user = User.query.filter_by(email=email).first()
+    if user is not None and not user.is_demo:
+        send_reset(user)
+    return _accepted(started)
+
+
+@bp.post("/auth/reset-password")
+@limiter.limit("60 per minute")
+def reset_password():
+    data = request.get_json(silent=True) or {}
+    user = user_from_token(data.get("token"), RESET)
+    if user is None:
+        return jsonify(errors={"token": "El enlace no es válido o ya venció"}), 400
+    password = data.get("password")
+    if message := password_error(password, user.email):
+        raise ValidationError({"password": message})
+    # Cambiar el hash invalida este enlace y todas las sesiones abiertas (ver auth.py)
+    user.password_hash = generate_password_hash(password)
+    activate(user)  # abrir el enlace también demuestra que el correo es suyo
+    db.session.commit()
+    return "", 204
 
 
 @bp.post("/auth/demo")
@@ -115,6 +231,12 @@ def login():
     valid = check_password_hash(user.password_hash if user else _DUMMY_HASH, password)
     if not user or not valid:
         return jsonify(errors={"auth": "Email o contraseña incorrectos"}), 401
+    if not user.email_verified:
+        if current_app.config["EMAIL_VERIFICATION"]:
+            # Solo se llega aquí con la contraseña correcta: no revela nada a otros
+            return jsonify(errors={"unverified": "Confirma tu correo para entrar"}), 403
+        activate(user)  # se registró cuando se pedía confirmar y ya no se pide
+        db.session.commit()
     start_session(user)
     return jsonify(user.to_dict())
 

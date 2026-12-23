@@ -43,12 +43,44 @@ def engine_options(url):
     return options
 
 
+REGISTRATION_MODES = ("open", "invite", "closed")
+
+
+def email_list(raw):
+    """"Ana@x.com, bea@x.com" -> {"ana@x.com", "bea@x.com"}"""
+    return {email.strip().lower() for email in raw.split(",") if email.strip()}
+
+
+def default_app_url(on_vercel):
+    host = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL")
+    if on_vercel:
+        return f"https://{host}" if host else ""
+    return "http://localhost:3000"
+
+
+def check_access_config(config, on_vercel):
+    """No arrancar con una configuración de acceso a medias: mejor un error aquí que gente
+    que se registra y nunca recibe el correo."""
+    if config["REGISTRATION"] not in REGISTRATION_MODES:
+        raise RuntimeError(f"REGISTRATION debe ser uno de: {', '.join(REGISTRATION_MODES)}")
+    if config["DEMO_MODE"]:
+        return  # sin registro ni correos
+    if on_vercel and not config["APP_URL"]:
+        raise RuntimeError("Falta APP_URL: la dirección pública, para los enlaces de los correos")
+    # Cookie Secure = servida por HTTPS, o sea publicada
+    if config["EMAIL_VERIFICATION"] and config["SESSION_COOKIE_SECURE"] and not config["SMTP_HOST"]:
+        raise RuntimeError("Falta SMTP_HOST: sin él no se pueden mandar los correos de verificación")
+
+
 def create_app(config=None):
     app = Flask(__name__)
     # Vercel define VERCEL=1 en sus funciones (ver deploy/VERCEL.md)
     on_vercel = bool(os.environ.get("VERCEL"))
     db_url = database_url(os.environ.get("DATABASE_URL", "sqlite:///gastos.db"))
     secure_default = "true" if on_vercel else ""
+    smtp_host = os.environ.get("SMTP_HOST", "").strip()
+    smtp_user = os.environ.get("SMTP_USER", "").strip()
+    verification_default = "true" if on_vercel or smtp_host else "false"
     app.config.update(
         SQLALCHEMY_DATABASE_URI=db_url,
         SECRET_KEY=os.environ.get("SECRET_KEY"),
@@ -69,6 +101,25 @@ def create_app(config=None):
         DEMO_TTL_HOURS=int(os.environ.get("DEMO_TTL_HOURS", "24")),
         # Tope de usuarios demo vivos a la vez: frena que alguien llene el disco
         DEMO_MAX_USERS=int(os.environ.get("DEMO_MAX_USERS", "200")),
+        # Quién puede crear una cuenta: "open", "invite" (solo INVITED_EMAILS) o "closed".
+        # En Vercel, si no se dice nada, solo con invitación.
+        REGISTRATION=(
+            os.environ.get("REGISTRATION") or ("invite" if on_vercel else "open")
+        ).strip().lower(),
+        INVITED_EMAILS=email_list(os.environ.get("INVITED_EMAILS", "")),
+        # Pedir que se confirme el correo antes de entrar (app/verification.py)
+        EMAIL_VERIFICATION=(
+            os.environ.get("EMAIL_VERIFICATION") or verification_default
+        ).lower() == "true",
+        # Dirección pública de la app, para los enlaces de los correos
+        APP_URL=(os.environ.get("APP_URL") or default_app_url(on_vercel)).rstrip("/"),
+        SMTP_HOST=smtp_host,
+        SMTP_PORT=int(os.environ.get("SMTP_PORT") or "587"),
+        SMTP_USER=smtp_user,
+        SMTP_PASSWORD=os.environ.get("SMTP_PASSWORD", ""),
+        MAIL_FROM=os.environ.get("MAIL_FROM") or smtp_user or "gestor@localhost",
+        # En Vercel la función puede congelarse al responder y cortar un hilo a medias
+        MAIL_ASYNC=not on_vercel,
     )
     if config:
         app.config.update(config)
@@ -81,6 +132,8 @@ def create_app(config=None):
     if on_vercel and app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite"):
         # En Vercel el disco es de solo lectura y no persiste: SQLite no sirve ahí
         raise RuntimeError("Falta DATABASE_URL: en Vercel hace falta una base Postgres (Neon)")
+
+    check_access_config(app.config, on_vercel)
 
     # Solo activar si hay un proxy de confianza justo delante que SOBRESCRIBE X-Forwarded-For
     # (nginx, Caddy...). El proxy de Next no lo hace y reenvía el que mande el cliente, así que
@@ -126,8 +179,9 @@ def create_app(config=None):
 
     @app.get("/api/config")
     def public_config():
-        """Lo que el frontend necesita saber antes de iniciar sesión (botón de demo)."""
-        return jsonify(demo=app.config["DEMO_MODE"])
+        """Lo que el frontend necesita saber antes de iniciar sesión (demo y registro)."""
+        demo = app.config["DEMO_MODE"]
+        return jsonify(demo=demo, registration="closed" if demo else app.config["REGISTRATION"])
 
     @app.cli.command("limpiar-demos")
     def limpiar_demos():
@@ -143,6 +197,6 @@ def create_app(config=None):
 
     @app.errorhandler(429)
     def too_many_requests(_err):
-        return jsonify(errors={"rate_limit": "Demasiados intentos, espera un minuto"}), 429
+        return jsonify(errors={"rate_limit": "Demasiados intentos, prueba de nuevo más tarde"}), 429
 
     return app

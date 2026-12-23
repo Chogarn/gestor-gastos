@@ -91,6 +91,7 @@ def create_demo_user(today=None):
         # Nadie conoce la contraseña: solo se entra con la sesión que abre el botón
         password_hash=generate_password_hash(secrets.token_urlsafe(32)),
         is_demo=True,
+        email_verified=True,
     )
     db.session.add(user)
     db.session.flush()

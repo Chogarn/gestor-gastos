@@ -53,6 +53,8 @@ class User(db.Model):
     # Usuario temporal del modo demo (app/demo.py): lo crea el botón "Probar la demo" con
     # datos de ejemplo y se borra al cerrar sesión o pasadas DEMO_TTL_HOURS.
     is_demo = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
+    # Confirmó el correo (app/verification.py). Sin confirmar no se puede iniciar sesión.
+    email_verified = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
     created_at = db.Column(
         db.DateTime(timezone=True), nullable=False, server_default=db.func.now()
     )

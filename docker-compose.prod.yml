@@ -33,6 +33,11 @@ services:
     environment:
       # La cookie de sesión solo viaja por HTTPS
       SESSION_COOKIE_SECURE: "true"
+      # Publicada: solo con invitación salvo que se diga otra cosa, y siempre confirmando el
+      # correo (el backend no arranca sin SMTP_HOST, excepto en modo demo)
+      REGISTRATION: ${REGISTRATION:-invite}
+      EMAIL_VERIFICATION: "true"
+      APP_URL: https://${DOMAIN}
 
 volumes:
   caddy_data:

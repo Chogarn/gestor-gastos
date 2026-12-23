@@ -28,6 +28,16 @@ services:
       DEMO_MODE: ${DEMO_MODE:-false}
       DEMO_TTL_HOURS: ${DEMO_TTL_HOURS:-24}
       DEMO_MAX_USERS: ${DEMO_MAX_USERS:-200}
+      # Registro y correos (ver .env.example)
+      REGISTRATION: ${REGISTRATION:-open}
+      INVITED_EMAILS: ${INVITED_EMAILS:-}
+      EMAIL_VERIFICATION: ${EMAIL_VERIFICATION:-}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
     depends_on:
       db:
         condition: service_healthy

@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
+import { usePublicConfig } from "@/lib/demo";
+import { authButton, authInput as inputClass, authLink } from "./AuthCard";
+import CheckEmail from "./CheckEmail";
 import PasswordInput from "./PasswordInput";
 
 type Props = { mode: "login" | "register" };
-
-const inputClass =
-  "w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700";
 
 const COPY = {
   login: {
@@ -33,6 +33,9 @@ export default function AuthForm({ mode }: Props) {
   const copy = COPY[mode];
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  // Email al que le falta confirmar el correo: muestra "Revisa tu correo" en vez del formulario
+  const [pendingEmail, setPendingEmail] = useState("");
+  const registration = usePublicConfig()?.registration;
 
   // Si ya hay una sesión válida, ir directamente al panel
   useEffect(() => {
@@ -45,7 +48,7 @@ export default function AuthForm({ mode }: Props) {
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    const email = String(data.get("email"));
+    const email = String(data.get("email")).trim();
     const password = String(data.get("password"));
 
     if (mode === "register" && password !== String(data.get("confirm"))) {
@@ -56,12 +59,32 @@ export default function AuthForm({ mode }: Props) {
     setSaving(true);
     setError("");
     try {
-      await (mode === "login" ? api.login(email, password) : api.register(email, password));
+      const result = await (mode === "login"
+        ? api.login(email, password)
+        : api.register(email, password));
+      if ("verification_pending" in result) {
+        setPendingEmail(email);
+        setSaving(false);
+        return;
+      }
       router.replace("/dashboard");
     } catch (err) {
+      if (err instanceof ApiError && err.fields.unverified) {
+        // Contraseña correcta pero correo sin confirmar: el enlace viejo pudo vencer, va otro
+        await api.resendVerification(email).catch(() => {});
+        setPendingEmail(email);
+        setSaving(false);
+        return;
+      }
       setError(err instanceof ApiError ? err.message : "No se pudo conectar con el servidor");
       setSaving(false);
     }
+  }
+
+  if (pendingEmail) {
+    return (
+      <CheckEmail email={pendingEmail} purpose="verify" onBack={() => setPendingEmail("")} />
+    );
   }
 
   return (
@@ -71,6 +94,16 @@ export default function AuthForm({ mode }: Props) {
           Gestor de gastos
         </Link>
         <p className="text-sm text-zinc-500">{copy.title}</p>
+        {mode === "register" && registration === "invite" && (
+          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+            Por ahora solo con invitación: usa el correo al que te invitaron.
+          </p>
+        )}
+        {mode === "register" && registration === "closed" && (
+          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+            El registro está cerrado por ahora.
+          </p>
+        )}
       </div>
 
       <form
@@ -124,15 +157,22 @@ export default function AuthForm({ mode }: Props) {
         <button
           type="submit"
           disabled={saving}
-          className="w-full rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          className={authButton}
         >
           {copy.submit}
         </button>
+        {mode === "login" && (
+          <p className="text-center text-sm">
+            <Link href="/forgot-password" className={authLink}>
+              ¿Olvidaste tu contraseña?
+            </Link>
+          </p>
+        )}
       </form>
 
       <p className="text-center text-sm text-zinc-500">
         {copy.switchText}{" "}
-        <Link href={copy.switchHref} className="text-emerald-700 hover:underline dark:text-emerald-400">
+        <Link href={copy.switchHref} className={authLink}>
           {copy.switchLink}
         </Link>
       </p>

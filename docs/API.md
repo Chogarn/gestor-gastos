@@ -4,13 +4,18 @@
 
 El navegador llama a `/api/...` en el mismo origen del frontend y Next.js lo reenvía al backend Flask por la red interna de Docker. Los movimientos, plantillas recurrentes y compras en cuotas traen `category` y `category_icon` (el emoji de su categoría, o `null`). Todas las respuestas son JSON (salvo las exportaciones a CSV); los errores de validación llegan como `{"errors": {"campo": "mensaje"}}`.
 
-Todas las rutas, salvo `/api/health`, `/api/auth/register` y `/api/auth/login`, requieren sesión (si no, responden 401). Un recurso de otro usuario responde 404.
+Todas las rutas, salvo `/api/health`, `/api/config` y las de `/api/auth/` (menos `me`), requieren sesión (si no, responden 401). Un recurso de otro usuario responde 404.
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
 | GET | `/api/health` | Estado del servicio |
-| POST | `/api/auth/register` | Crea una cuenta `{email, password}` e inicia sesión |
-| POST | `/api/auth/login` | Inicia sesión `{email, password}` |
+| GET | `/api/config` | Configuración pública `{demo, registration}` (`registration`: `open`, `invite` o `closed`) |
+| POST | `/api/auth/register` | Crea una cuenta `{email, password}`. Sin verificación de correo inicia sesión (201; 409 si el email ya existe, 403 si no está invitado). Con verificación manda el enlace y responde siempre 202 `{verification_pending: true}`, exista o no la cuenta. 403 si el registro está cerrado |
+| POST | `/api/auth/resend-verification` | Vuelve a mandar el enlace de confirmación `{email}`. Siempre 202 |
+| POST | `/api/auth/verify-email` | Confirma el correo con el `{token}` del enlace (vence en 24 h). 204 sin iniciar sesión; 400 si no es válido |
+| POST | `/api/auth/forgot-password` | Manda el enlace para crear una contraseña nueva `{email}`. Siempre 202 |
+| POST | `/api/auth/reset-password` | Cambia la contraseña `{token, password}` (el enlace vence en 30 min y sirve una vez), confirma el correo y cierra todas las sesiones. 204; 400 si algo no es válido |
+| POST | `/api/auth/login` | Inicia sesión `{email, password}`. 403 con `errors.unverified` si falta confirmar el correo |
 | POST | `/api/auth/logout` | Cierra la sesión |
 | GET | `/api/auth/me` | Usuario de la sesión actual `{id, email, name, created_at}` |
 | GET | `/api/profile` | Perfil del usuario con estadísticas (`stats`: gastos, ingresos y categorías) |

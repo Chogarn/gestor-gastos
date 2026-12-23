@@ -21,6 +21,13 @@ export type User = {
   created_at: string | null;
 };
 
+/** Lo que se sabe del servidor sin iniciar sesión */
+export type PublicConfig = {
+  demo: boolean;
+  /** "invite": solo los emails invitados pueden crear una cuenta */
+  registration: "open" | "invite" | "closed";
+};
+
 export type Profile = User & {
   stats: { expenses: number; incomes: number; categories: number };
 };
@@ -398,10 +405,27 @@ function transactionsApi(path: "/expenses" | "/incomes") {
 
 export const api = {
   me: () => request<User>("/auth/me"),
+  /** Con verificación de correo no abre la sesión: responde `verification_pending` (siempre
+   * igual, exista o no la cuenta). Ver `backend/app/verification.py`. */
   register: (email: string, password: string) =>
-    request<User>("/auth/register", {
+    request<User | { verification_pending: true }>("/auth/register", {
       method: "POST",
       body: JSON.stringify({ email, password }),
+    }),
+  resendVerification: (email: string) =>
+    request<unknown>("/auth/resend-verification", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  /** `token`: el del enlace del correo */
+  verifyEmail: (token: string) =>
+    request<void>("/auth/verify-email", { method: "POST", body: JSON.stringify({ token }) }),
+  forgotPassword: (email: string) =>
+    request<unknown>("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }) }),
+  resetPassword: (token: string, password: string) =>
+    request<void>("/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ token, password }),
     }),
   login: (email: string, password: string) =>
     request<User>("/auth/login", {
@@ -409,8 +433,8 @@ export const api = {
       body: JSON.stringify({ email, password }),
     }),
   logout: () => request<void>("/auth/logout", { method: "POST" }),
-  /** Si el servidor está en modo demo (ver `backend/app/demo.py`) */
-  config: () => request<{ demo: boolean }>("/config"),
+  /** Si el servidor está en modo demo (ver `backend/app/demo.py`) y quién puede registrarse */
+  config: () => request<PublicConfig>("/config"),
   /** Crea un usuario demo con datos de ejemplo y abre su sesión */
   startDemo: () => request<User>("/auth/demo", { method: "POST" }),
 
