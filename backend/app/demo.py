@@ -40,6 +40,7 @@ from .models import (
 )
 from .recurring import generate_for_template
 from .seed import seed_categories
+from .user_data import delete_users
 
 # El dominio .invalid está reservado (RFC 2606): ningún email real puede chocar con estos
 DEMO_EMAIL_DOMAIN = "demo.invalid"
@@ -197,29 +198,6 @@ def create_demo_user(today=None):
 
     db.session.commit()
     return user
-
-
-def delete_users(user_ids):
-    """Borra usuarios con todos sus datos (sin commit). Explícito tabla por tabla, en orden
-    de dependencias: SQLite no aplica los ON DELETE (ver CLAUDE.md, recurrentes)."""
-    if not user_ids:
-        return
-    goal_ids = db.session.query(SavingsGoal.id).filter(SavingsGoal.user_id.in_(user_ids))
-    GoalContribution.query.filter(GoalContribution.goal_id.in_(goal_ids)).delete(
-        synchronize_session=False
-    )
-    for model in (
-        SavingsGoal,
-        Expense,  # antes que plantillas y planes de cuotas, que lo referencian
-        Income,
-        Transfer,
-        RecurringTransaction,
-        InstallmentPlan,
-        Account,
-        Category,
-    ):
-        model.query.filter(model.user_id.in_(user_ids)).delete(synchronize_session=False)
-    User.query.filter(User.id.in_(user_ids)).delete(synchronize_session=False)
 
 
 def delete_expired_demos(ttl_hours, now=None):

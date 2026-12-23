@@ -363,6 +363,7 @@ def test_en_vercel_solo_con_invitacion_y_verificacion(monkeypatch):
     monkeypatch.setenv("VERCEL", "1")
     monkeypatch.setenv("SECRET_KEY", "x")
     monkeypatch.setenv("SMTP_HOST", "smtp.example")
+    monkeypatch.setenv("REDIS_URL", "rediss://redis.example:6379")
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@h/d")
     monkeypatch.setenv("VERCEL_PROJECT_PRODUCTION_URL", "gastos.vercel.app")
     app = create_app()

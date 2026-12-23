@@ -1,10 +1,14 @@
-from flask import Blueprint, g, jsonify, request
+import json
+from datetime import date
+
+from flask import Blueprint, Response, g, jsonify, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .. import db, limiter
 from ..auth import current_user_id, require_login, start_session
 from ..models import Account, Category, Expense, Income
 from ..schemas import ValidationError, password_error, validate_profile
+from ..user_data import delete_users, export_user_data
 
 bp = Blueprint("profile", __name__)
 bp.before_request(require_login)
@@ -86,4 +90,37 @@ def change_password():
     # Las demás sesiones abiertas quedan invalidadas (cambia la huella de la contraseña);
     # esta se renueva para que quien la cambia siga dentro.
     start_session(g.user)
+    return "", 204
+
+
+@bp.get("/profile/export")
+@limiter.limit("10 per minute", key_func=lambda: f"exportar:{current_user_id()}")
+def export_data():
+    """Descarga un JSON con todo lo que la app guarda del usuario."""
+    body = json.dumps(export_user_data(g.user), ensure_ascii=False, indent=2)
+    filename = f"gestor-gastos-{date.today().isoformat()}.json"
+    return Response(
+        body,
+        mimetype="application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@bp.post("/profile/delete")
+@limiter.limit("10 per minute", key_func=lambda: f"perfil:{current_user_id()}")
+def delete_account():
+    """Borra la cuenta con todos sus datos, sin vuelta atrás. Pide la contraseña: una sesión
+    olvidada abierta no alcanza para borrar todo. (POST y no DELETE: algunos proxies
+    descartan el cuerpo de un DELETE.)"""
+    data = request.get_json(silent=True) or {}
+    password = data.get("password")
+    if not isinstance(password, str) or not check_password_hash(g.user.password_hash, password):
+        # 400 y no 401, como al cambiar la contraseña
+        raise ValidationError({"password": "La contraseña no es correcta"})
+    delete_users([g.user.id])
+    db.session.commit()
+    session.clear()  # las cookies de otros dispositivos dejan de valer: el usuario no existe
     return "", 204

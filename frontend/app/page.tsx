@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import DemoActions from "@/components/DemoActions";
 import LandingNav from "@/components/LandingNav";
 
@@ -148,7 +149,10 @@ export default function LandingPage() {
       </main>
 
       <footer className="border-t border-zinc-200 py-6 text-center text-sm text-zinc-500 dark:border-zinc-800">
-        Gestor de gastos
+        Gestor de gastos ·{" "}
+        <Link href="/privacy" className="underline underline-offset-2">
+          Privacidad
+        </Link>
       </footer>
     </div>
   );

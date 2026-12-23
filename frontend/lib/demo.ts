@@ -12,7 +12,7 @@ let configPromise: Promise<PublicConfig> | null = null;
 function fetchConfig() {
   configPromise ??= api
     .config()
-    .catch((): PublicConfig => ({ demo: false, registration: "open" }));
+    .catch((): PublicConfig => ({ demo: false, registration: "open", contact: null }));
   return configPromise;
 }
 

@@ -38,6 +38,9 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      # Opcional: aquí hay un solo proceso y alcanza con contar los intentos en memoria
+      REDIS_URL: ${REDIS_URL:-}
     depends_on:
       db:
         condition: service_healthy

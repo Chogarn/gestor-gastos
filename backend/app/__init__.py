@@ -1,7 +1,7 @@
 import os
 from datetime import timedelta
 
-from flask import Flask, jsonify
+from flask import Flask, current_app, jsonify, request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_migrate import Migrate
@@ -10,7 +10,21 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 db = SQLAlchemy()
 migrate = Migrate()
-limiter = Limiter(key_func=get_remote_address)
+
+
+def client_ip():
+    """IP de quien hace la petición, para los límites de intentos.
+
+    En Vercel viene en una cabecera que la plataforma sobrescribe (no se puede falsificar).
+    En Docker solo se ve la del proxy de Next, igual para todos: ahí estos límites son un
+    contador compartido (ver "Auth" en CLAUDE.md).
+    """
+    if current_app.config["ON_VERCEL"]:
+        return request.headers.get("X-Vercel-Forwarded-For") or get_remote_address()
+    return get_remote_address()
+
+
+limiter = Limiter(key_func=client_ip)
 
 
 def database_url(raw):
@@ -67,6 +81,9 @@ def check_access_config(config, on_vercel):
         return  # sin registro ni correos
     if on_vercel and not config["APP_URL"]:
         raise RuntimeError("Falta APP_URL: la dirección pública, para los enlaces de los correos")
+    if on_vercel and config["RATELIMIT_STORAGE_URI"].startswith("memory"):
+        # Cada instancia de la función llevaría su propia cuenta de intentos
+        raise RuntimeError("Falta REDIS_URL: en Vercel el límite de intentos necesita Redis")
     # Cookie Secure = servida por HTTPS, o sea publicada
     if config["EMAIL_VERIFICATION"] and config["SESSION_COOKIE_SECURE"] and not config["SMTP_HOST"]:
         raise RuntimeError("Falta SMTP_HOST: sin él no se pueden mandar los correos de verificación")
@@ -91,7 +108,11 @@ def create_app(config=None):
         SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", secure_default).lower()
         == "true",
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),
-        RATELIMIT_STORAGE_URI="memory://",
+        ON_VERCEL=on_vercel,
+        # Dónde se cuentan los intentos. En memoria alcanza con un solo proceso (Docker); con
+        # varias instancias (Vercel) hace falta un Redis compartido.
+        RATELIMIT_STORAGE_URI=os.environ.get("REDIS_URL", "").strip() or "memory://",
+        CONTACT_EMAIL=os.environ.get("CONTACT_EMAIL", "").strip(),
         # Pedir cotizaciones a las APIs públicas (app/rates.py); los tests lo apagan
         EXCHANGE_RATES_ONLINE=os.environ.get("EXCHANGE_RATES_ONLINE", "true").lower() != "false",
         # Modo demo (app/demo.py): botón "Probar la demo" con usuarios temporales y registro
@@ -134,6 +155,13 @@ def create_app(config=None):
         raise RuntimeError("Falta DATABASE_URL: en Vercel hace falta una base Postgres (Neon)")
 
     check_access_config(app.config, on_vercel)
+    if not app.config["RATELIMIT_STORAGE_URI"].startswith("memory"):
+        # Si Redis no responde se cuenta en memoria: más flojo, pero la app sigue andando
+        app.config.setdefault("RATELIMIT_IN_MEMORY_FALLBACK_ENABLED", True)
+        app.config.setdefault("RATELIMIT_KEY_PREFIX", "gestor-gastos")
+        app.config.setdefault(
+            "RATELIMIT_STORAGE_OPTIONS", {"socket_connect_timeout": 2, "socket_timeout": 2}
+        )
 
     # Solo activar si hay un proxy de confianza justo delante que SOBRESCRIBE X-Forwarded-For
     # (nginx, Caddy...). El proxy de Next no lo hace y reenvía el que mande el cliente, así que
@@ -179,9 +207,13 @@ def create_app(config=None):
 
     @app.get("/api/config")
     def public_config():
-        """Lo que el frontend necesita saber antes de iniciar sesión (demo y registro)."""
+        """Lo que el frontend necesita saber antes de iniciar sesión (demo, registro y contacto)."""
         demo = app.config["DEMO_MODE"]
-        return jsonify(demo=demo, registration="closed" if demo else app.config["REGISTRATION"])
+        return jsonify(
+            demo=demo,
+            registration="closed" if demo else app.config["REGISTRATION"],
+            contact=app.config["CONTACT_EMAIL"] or None,  # página de privacidad
+        )
 
     @app.cli.command("limpiar-demos")
     def limpiar_demos():

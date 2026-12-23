@@ -13,6 +13,7 @@ import {
   api,
   isUnauthorized,
 } from "@/lib/api";
+import { saveFile } from "@/lib/save-file";
 import { PreviousTotals, previousTotals } from "@/lib/comparison";
 import { addMonths, currentMonth, todayISO } from "@/lib/dates";
 import { EMPTY_FILTERS, TransactionFilters, toListOptions } from "@/lib/transaction-filters";
@@ -227,16 +228,12 @@ export default function TransactionsSection({ view }: { view: View }) {
   async function exportCsv() {
     setExporting(true);
     try {
-      const { blob, filename } = await resource.exportCsv({
-        ...toListOptions(appliedFilters, month),
-        categoryId: categoryFilter || undefined,
-      });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = filename;
-      link.click();
-      URL.revokeObjectURL(url);
+      saveFile(
+        await resource.exportCsv({
+          ...toListOptions(appliedFilters, month),
+          categoryId: categoryFilter || undefined,
+        }),
+      );
     } catch (err) {
       if (isUnauthorized(err)) goToLogin();
       else if (err instanceof ApiError && err.status === 400) setFilterError(err.message);

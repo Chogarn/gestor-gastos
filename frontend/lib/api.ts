@@ -26,6 +26,8 @@ export type PublicConfig = {
   demo: boolean;
   /** "invite": solo los emails invitados pueden crear una cuenta */
   registration: "open" | "invite" | "closed";
+  /** Correo de quien administra la instancia (página de privacidad) */
+  contact: string | null;
 };
 
 export type Profile = User & {
@@ -446,6 +448,12 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
     }),
+
+  /** JSON con todo lo que la app guarda del usuario (ver `backend/app/user_data.py`) */
+  exportData: () => download("/profile/export", "gestor-gastos.json"),
+  /** Borra la cuenta y todos sus datos, sin vuelta atrás */
+  deleteAccount: (password: string) =>
+    request<void>("/profile/delete", { method: "POST", body: JSON.stringify({ password }) }),
 
   categories: () => request<Category[]>("/categories"),
   createCategory: (name: string, kind: Kind, icon: string | null = null) =>

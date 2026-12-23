@@ -161,6 +161,13 @@ export default function AuthForm({ mode }: Props) {
         >
           {copy.submit}
         </button>
+        {mode === "register" && (
+          <p className="text-center text-xs text-zinc-500">
+            <Link href="/privacy" className="underline underline-offset-2">
+              Cómo se tratan tus datos
+            </Link>
+          </p>
+        )}
         {mode === "login" && (
           <p className="text-center text-sm">
             <Link href="/forgot-password" className={authLink}>

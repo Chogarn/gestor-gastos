@@ -37,7 +37,7 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
 - **Metas de ahorro** con anillo de progreso y cuánto ahorrar por mes para llegar a la fecha: con aportes y retiros propios o siguiendo el saldo de una cuenta.
 - **Movimientos recurrentes** (sueldo, alquiler, gimnasio, seguro anual…) semanales, mensuales o anuales, con fecha de inicio y de fin (o una cantidad de repeticiones), que se generan solos, con pausa y reanudación.
 - **Compras en cuotas**: una compra de 1.200 en 6 cuotas se carga una vez y cada mes aparece su cuota como gasto, con lo que falta pagar y la próxima cuota a la vista.
-- **Perfil**: nombre, moneda principal (10 monedas), tipo de dólar, estadísticas y cambio de contraseña.
+- **Perfil**: nombre, moneda principal (10 monedas), tipo de dólar, estadísticas, cambio de contraseña, descarga de todos tus datos (JSON) y eliminación de la cuenta.
 - **Navegación en dos niveles**: arriba las páginas (Resumen, Gastos, Ingresos, Cuentas, con la actual marcada como una solapa) y abajo una barra fija con las secciones de cada una; la sección elegida queda en la dirección, así que recargar o volver atrás la conserva.
 - **Modo claro/oscuro** sin parpadeo al cargar, y diseño responsive con botón flotante "+" para cargar rápido en el móvil.
 
@@ -49,7 +49,7 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
 | Backend | Python 3.12, Flask 3, SQLAlchemy, Alembic (Flask-Migrate), Flask-Limiter, Gunicorn |
 | Base de datos | PostgreSQL 16 (SQLite en los tests) |
 | Infraestructura | Docker Compose, Caddy (HTTPS automático con Let's Encrypt) para producción |
-| Calidad | Pytest (412 tests), ESLint, `tsc`, GitHub Actions, Dependabot, `pip-audit` / `npm audit` |
+| Calidad | Pytest (423 tests), ESLint, `tsc`, GitHub Actions, Dependabot, `pip-audit` / `npm audit` |
 
 ## Decisiones técnicas destacadas
 
@@ -152,6 +152,8 @@ Variables del archivo `.env` (ver `.env.example`):
 - `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`: servidor de correo para confirmar el email y recuperar la contraseña. Sin `SMTP_HOST` no se manda nada: el correo, con su enlace, sale en `docker compose logs backend`.
 - `EMAIL_VERIFICATION`: pide confirmar el correo antes de entrar. Por defecto, solo si hay `SMTP_HOST`; en producción, siempre.
 - `APP_URL`: dirección pública, para los enlaces de los correos (en producción se arma con `DOMAIN`).
+- `REDIS_URL`: dónde se cuentan los intentos de acceso. Solo hace falta con varias instancias del backend (en Vercel es obligatorio); con Docker alcanza la memoria. Si Redis no responde, se sigue contando en memoria.
+- `CONTACT_EMAIL`: correo que se muestra en la página de privacidad (`/privacy`).
 - `EXCHANGE_RATES_ONLINE`: `false` para no consultar cotizaciones en internet (solo se usan las guardadas o las escritas a mano).
 - `DEMO_MODE`: `true` solo en una instancia pública de muestra, nunca en la que tiene datos reales. La portada muestra "Probar la demo", que crea un usuario temporal con seis meses de datos de ejemplo y entra sin registrarse; cada visitante tiene su propia copia y el registro queda cerrado. Los usuarios demo se borran al cerrar sesión y, pasadas `DEMO_TTL_HOURS` (24), la próxima vez que alguien entra a la demo; `flask limpiar-demos` los borra a mano. `DEMO_MAX_USERS` (200) limita cuántos hay a la vez.
 
@@ -159,7 +161,7 @@ Variables del archivo `.env` (ver `.env.example`):
 
 ## Limitaciones conocidas y siguientes pasos
 
-- El límite de intentos de acceso es por cuenta, no por IP: el proxy de Next.js no reenvía la IP real del visitante.
+- Con Docker, el límite de intentos de acceso es por cuenta, no por IP: el proxy de Next.js no reenvía la IP real del visitante (en Vercel sí se conoce).
 - Ideas pendientes: importar extractos bancarios en CSV, gastos compartidos y app instalable (PWA).
 
 ## Licencia

@@ -50,6 +50,7 @@ def test_en_vercel_la_cookie_es_segura(monkeypatch):
     # Publicada pide confirmar el correo: sin servidor de correo ni dirección no arranca
     monkeypatch.setenv("SMTP_HOST", "smtp.example")
     monkeypatch.setenv("APP_URL", "https://gastos.example")
+    monkeypatch.setenv("REDIS_URL", "rediss://redis.example:6379")
     app = create_app({"SECRET_KEY": "x"})
     assert app.config["SESSION_COOKIE_SECURE"] is True
     assert app.config["SQLALCHEMY_DATABASE_URI"].startswith("postgresql+psycopg://")

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ApiError, DollarType, Profile, api, isUnauthorized } from "@/lib/api";
 import { CURRENCIES, DOLLAR_TYPES } from "@/lib/currencies";
 import { useUser } from "@/lib/user-context";
+import AccountDataSection from "./AccountDataSection";
 import PasswordInput from "./PasswordInput";
 import { Loading, Skeleton } from "./Skeleton";
 
@@ -90,7 +91,13 @@ export default function ProfileView() {
       </section>
 
       <NameForm profile={profile} onSaved={handleSaved} onUnauthorized={() => router.replace("/login")} />
-      <PasswordForm onUnauthorized={() => router.replace("/login")} />
+      {/* Un usuario de la demo no tiene una contraseña que conozca */}
+      {!profile.is_demo && <PasswordForm onUnauthorized={() => router.replace("/login")} />}
+      <AccountDataSection
+        isDemo={profile.is_demo}
+        onDeleted={() => router.replace("/")}
+        onUnauthorized={() => router.replace("/login")}
+      />
     </main>
   );
 }

@@ -2,15 +2,15 @@ import re
 import time
 
 from flask import Blueprint, current_app, g, jsonify, request, session
-from flask_limiter.util import get_remote_address
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from .. import db, limiter
+from .. import client_ip, db, limiter
 from ..auth import require_login, session_user, start_session
-from ..demo import create_demo_user, delete_expired_demos, delete_users
+from ..demo import create_demo_user, delete_expired_demos
 from ..models import User
 from ..schemas import ValidationError, password_error
+from ..user_data import delete_users
 from ..verification import (
     RESET,
     VERIFY,
@@ -50,12 +50,13 @@ def _account_key():
     el acceso a todos. Sin email en la petición se cae a la IP.
     """
     email, _ = _credentials(request.get_json(silent=True))
-    return f"cuenta:{email}" if email else get_remote_address()
+    return f"cuenta:{email}" if email else client_ip()
 
 
 def _limit_mail(view):
     """Límites de los endpoints que mandan correos, compartidos entre todos ellos: por
-    destinatario (que nadie le llene la casilla a otro) y en total (la cuota del proveedor).
+    destinatario (que nadie le llene la casilla a otro), por IP donde se conoce (Vercel) y en
+    total (la cuota del proveedor).
     Solo cuentan los pedidos aceptados: equivocarse en el formulario no gasta intentos."""
 
     def accepted(response):
@@ -63,6 +64,12 @@ def _limit_mail(view):
 
     view = limiter.shared_limit(
         "5 per hour", scope="correos-cuenta", key_func=_account_key, deduct_when=accepted
+    )(view)
+    view = limiter.shared_limit(
+        "20 per hour",
+        scope="correos-ip",
+        exempt_when=lambda: not current_app.config["ON_VERCEL"],
+        deduct_when=accepted,
     )(view)
     return limiter.shared_limit(
         "100 per hour", scope="correos-total", key_func=lambda: "todos", deduct_when=accepted
