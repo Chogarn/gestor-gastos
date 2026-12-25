@@ -34,8 +34,9 @@ Docker no usa nada de esto: `vercel.json` y `.vercelignore` le son indiferentes.
 
 ### 1. Base de datos en Neon
 
-1. Crea un proyecto **nuevo** en Neon (por ejemplo `gestor-gastos-demo`), región cercana a la
-   de Vercel (por defecto Vercel usa `iad1`, Washington: elige `us-east-1` o `us-east-2`).
+1. Crea un proyecto **nuevo** en Neon (por ejemplo `gestor-gastos-demo`), región
+   `aws-eu-central-1` (Fráncfort): la misma que `vercel.json` pide para las funciones (`fra1`).
+   Si están lejos, cada consulta suma demora. La región de Neon no se puede cambiar después.
 2. Copia dos cadenas de conexión desde *Connect*:
    - la **pooled** (host con `-pooler`): la usa la app en Vercel, con el usuario limitado del
      paso 2 en lugar del que viene,
