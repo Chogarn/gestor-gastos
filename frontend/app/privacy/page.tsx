@@ -5,7 +5,7 @@ import PrivacyContact from "@/components/PrivacyContact";
 export const metadata: Metadata = { title: "Privacidad · Gestor de gastos" };
 
 // Si cambia lo que se guarda o a quién se le manda algo, actualizar este texto y la fecha
-const UPDATED = "24 de diciembre de 2026";
+const UPDATED = "26 de diciembre de 2026";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -49,6 +49,10 @@ export default function PrivacyPage() {
           seguimiento, y tus datos no se venden.
         </p>
         <p>
+          Para frenar abusos se cuentan los intentos de acceso y los correos pedidos. Se guarda una
+          huella de tu correo o tu dirección IP, no el dato en sí, y dura como mucho unos días.
+        </p>
+        <p>
           Otros usuarios no pueden ver lo tuyo. Quien administra el servidor tiene acceso técnico a
           la base de datos, donde tus movimientos no están cifrados.
         </p>
@@ -73,8 +77,11 @@ export default function PrivacyPage() {
 
       <Section title="Cookies">
         <p>
-          Una sola, necesaria para mantener tu sesión. Dura 30 días y se borra al cerrarla. El modo
-          claro u oscuro se recuerda en tu navegador.
+          Dos, las dos necesarias. Una mantiene tu sesión: vence tras 7 días sin usar la app y se
+          borra al cerrarla. La otra recuerda, durante 180 días, que ya entraste desde este
+          navegador, para que nadie pueda bloquearte la entrada probando contraseñas con tu
+          correo; no sirve para entrar ni muestra quién eres. El modo claro u oscuro se recuerda en
+          tu navegador.
         </p>
       </Section>
 

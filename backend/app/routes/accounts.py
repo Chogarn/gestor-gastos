@@ -10,6 +10,7 @@ from ..accounts import (
 )
 from ..auth import current_user_id, get_owned_or_404, require_login
 from ..models import Account, Transfer
+from ..quotas import check_quota
 from ..rates import get_rate, to_base
 from ..schemas import ValidationError, parse_month, validate_account, validate_transfer
 
@@ -59,6 +60,7 @@ def create_account():
     fields = validate_account(request.get_json(silent=True), currencies=account_currencies(g.user))
     if _name_taken(fields["name"]):
         return _name_conflict()
+    check_quota(Account, current_user_id())
     account = Account(user_id=current_user_id(), **fields)
     db.session.add(account)
     db.session.flush()
@@ -156,6 +158,7 @@ def list_transfers():
 
 @bp.post("/transfers")
 def create_transfer():
+    check_quota(Transfer, current_user_id())
     transfer = Transfer(user_id=current_user_id(), **_transfer_fields())
     db.session.add(transfer)
     db.session.commit()

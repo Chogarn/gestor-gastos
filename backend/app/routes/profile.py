@@ -1,11 +1,12 @@
 import json
 from datetime import date
 
-from flask import Blueprint, Response, g, jsonify, request, session
+from flask import Blueprint, Response, g, jsonify, make_response, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .. import db, limiter
 from ..auth import current_user_id, require_login, start_session
+from ..devices import forget_device
 from ..models import Account, Category, Expense, Income
 from ..schemas import ValidationError, password_error, validate_profile
 from ..user_data import delete_users, export_user_data
@@ -123,4 +124,4 @@ def delete_account():
     delete_users([g.user.id])
     db.session.commit()
     session.clear()  # las cookies de otros dispositivos dejan de valer: el usuario no existe
-    return "", 204
+    return forget_device(make_response("", 204))

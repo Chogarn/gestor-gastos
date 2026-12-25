@@ -91,7 +91,7 @@ otro de Vercel y otra `SECRET_KEY`. Variables además de `DATABASE_URL` y `SECRE
 
 | Variable | Valor |
 | --- | --- |
-| `INVITED_EMAILS` | quién puede registrarse, separados por comas (en Vercel el registro es por invitación por defecto; `REGISTRATION=open` lo abre) |
+| `INVITED_EMAILS` | quién puede registrarse, separados por comas (en Vercel el registro es por invitación por defecto; `REGISTRATION=open` lo abre a cualquiera) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | servidor de correo (puerto 587 o 465). Sin él no arranca |
 | `CONTACT_EMAIL` | el correo que se muestra en `/privacy` (es público; opcional) |
 | `APP_URL` | la dirección pública. Opcional si el proyecto expone `VERCEL_PROJECT_PRODUCTION_URL` |

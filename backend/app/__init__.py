@@ -1,7 +1,8 @@
+import ipaddress
 import os
 from datetime import timedelta
 
-from flask import Flask, current_app, jsonify, request
+from flask import Flask, abort, current_app, jsonify, request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_migrate import Migrate
@@ -20,11 +21,23 @@ def client_ip():
     contador compartido (ver "Auth" en CLAUDE.md).
     """
     if current_app.config["ON_VERCEL"]:
-        return request.headers.get("X-Vercel-Forwarded-For") or get_remote_address()
+        ip = request.headers.get("X-Vercel-Forwarded-For") or get_remote_address()
+        try:
+            address = ipaddress.ip_address(ip)
+        except ValueError:
+            return ip
+        if address.version == 6:
+            # Una conexión IPv6 tiene millones de direcciones (un /64): cuentan como una
+            return str(ipaddress.ip_network((address, 64), strict=False))
+        return ip
     return get_remote_address()
 
 
 limiter = Limiter(key_func=client_ip)
+
+
+# Ningún formulario de la app se acerca a esto
+MAX_BODY_BYTES = 64 * 1024
 
 
 def database_url(raw):
@@ -142,6 +155,7 @@ def create_app(config=None):
         MAIL_FROM=os.environ.get("MAIL_FROM") or smtp_user or "gestor@localhost",
         # En Vercel la función puede congelarse al responder y cortar un hilo a medias
         MAIL_ASYNC=not on_vercel,
+        MAX_CONTENT_LENGTH=MAX_BODY_BYTES,
     )
     if config:
         app.config.update(config)
@@ -168,8 +182,15 @@ def create_app(config=None):
     migrate.init_app(app, db)
     from . import rate_limits  # noqa: F401  registra el almacenamiento "database://"
 
+    @app.before_request
+    def reject_huge_bodies():
+        # Antes que el límite de intentos, que lee el cuerpo para saber de qué cuenta es
+        if (request.content_length or 0) > MAX_BODY_BYTES:
+            abort(413)
+
     limiter.init_app(app)
 
+    from .quotas import QuotaExceeded
     from .routes.accounts import bp as accounts_bp
     from .routes.auth import bp as auth_bp
     from .routes.categories import bp as categories_bp
@@ -243,6 +264,15 @@ def create_app(config=None):
     @app.errorhandler(404)
     def not_found(_err):
         return jsonify(errors={"not_found": "No encontrado"}), 404
+
+    @app.errorhandler(413)
+    def too_large(_err):
+        return jsonify(errors={"body": "El pedido es demasiado grande"}), 413
+
+    @app.errorhandler(QuotaExceeded)
+    def quota_exceeded(err):
+        db.session.rollback()
+        return jsonify(errors={"quota": str(err)}), 409
 
     @app.errorhandler(429)
     def too_many_requests(_err):

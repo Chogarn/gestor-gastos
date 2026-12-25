@@ -61,7 +61,7 @@ export default function AuthForm({ mode }: Props) {
     try {
       const result = await (mode === "login"
         ? api.login(email, password)
-        : api.register(email, password));
+        : api.register(email, password, String(data.get("referencia") ?? "")));
       if ("verification_pending" in result) {
         setPendingEmail(email);
         setSaving(false);
@@ -146,6 +146,13 @@ export default function AuthForm({ mode }: Props) {
               className={inputClass}
             />
           </label>
+        )}
+
+        {mode === "register" && (
+          // Trampa para programas que completan todo: nadie la ve ni llega con el teclado
+          <div aria-hidden="true" className="absolute -left-[9999px]">
+            <input name="referencia" type="text" tabIndex={-1} autoComplete="off" />
+          </div>
         )}
 
         {error && (

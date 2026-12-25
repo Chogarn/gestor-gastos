@@ -5,6 +5,7 @@ from ..accounts import check_rate_available, resolve_account
 from ..auth import current_user_id, get_owned_or_404, require_login
 from ..installments import generate_for_plan
 from ..models import EXPENSE, Category, Expense, InstallmentPlan
+from ..quotas import check_quota
 from ..schemas import ValidationError, validate_installment_plan
 
 bp = Blueprint("installments", __name__)
@@ -63,6 +64,8 @@ def list_installments():
 
 @bp.post("/installments")
 def create_installment_plan():
+    check_quota(InstallmentPlan, current_user_id())
+    check_quota(Expense, current_user_id())
     plan = InstallmentPlan(user_id=current_user_id(), **_validated_fields())
     db.session.add(plan)
     db.session.flush()  # necesita el id antes de generar sus cuotas

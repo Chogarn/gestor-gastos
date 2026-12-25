@@ -15,6 +15,7 @@ from ..models import (
     InstallmentPlan,
     RecurringTransaction,
 )
+from ..quotas import check_quota
 from ..rates import movement_rate, to_base
 from ..recurring import generate_for_template
 from ..schedule import default_start, occurrences_between
@@ -23,6 +24,10 @@ from ..schemas import ValidationError, validate_recurring
 # Horizonte de "Próximos vencimientos": por defecto 30 días, como mucho un año
 UPCOMING_DEFAULT_DAYS = 30
 UPCOMING_MAX_DAYS = 366
+
+# Hasta cuánto atrás puede empezar una recurrente: se generan todas las repeticiones desde
+# el inicio, así que sin tope un solo pedido podría crear cien mil movimientos
+MAX_YEARS_BACK = 5
 
 bp = Blueprint("recurring", __name__)
 bp.before_request(require_login)
@@ -37,6 +42,14 @@ def _check_category(category_id, kind):
     category = db.session.get(Category, category_id)
     if category is None or category.user_id != current_user_id() or category.kind != kind:
         raise ValidationError({"category_id": "La categoría no existe"})
+
+
+def _check_start(start, previous=None):
+    """`previous`: el inicio que ya tenía la plantilla, que siempre se puede conservar."""
+    if start != previous and start < date.today() - timedelta(days=MAX_YEARS_BACK * 366):
+        raise ValidationError(
+            {"start_date": f"No puede ser de hace más de {MAX_YEARS_BACK} años"}
+        )
 
 
 def _check_end(fields):
@@ -141,7 +154,10 @@ def create_recurring():
     check_rate_available(fields["account_id"])
     if fields["start_date"] is None:
         fields["start_date"] = default_start(fields["frequency"], date.today())
+    _check_start(fields["start_date"])
     _check_end(fields)
+    check_quota(RecurringTransaction, current_user_id())
+    check_quota(Expense if fields["kind"] == EXPENSE else Income, current_user_id())
     template = RecurringTransaction(user_id=current_user_id(), **fields)
     db.session.add(template)
     db.session.flush()  # necesita el id antes de generar sus movimientos
@@ -159,6 +175,7 @@ def update_recurring(recurring_id):
     check_rate_available(fields["account_id"])
     if fields["start_date"] is None:  # sin inicio en el cuerpo: se queda con el que tenía
         fields["start_date"] = template.start_date
+    _check_start(fields["start_date"], template.start_date)
     _check_end(fields)
     for key, value in fields.items():
         setattr(template, key, value)
