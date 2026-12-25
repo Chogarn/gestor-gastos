@@ -223,6 +223,27 @@ def create_app(config=None):
         count = delete_expired_demos(app.config["DEMO_TTL_HOURS"])
         print(f"Usuarios demo borrados: {count}")
 
+    @app.cli.command("preparar-usuario-app")
+    def preparar_usuario_app():
+        """Crea el usuario de Postgres con permisos mínimos (APP_DB_USER, APP_DB_PASSWORD)."""
+        import click
+
+        from .db_role import prepare_app_role
+
+        if db.engine.dialect.name != "postgresql":
+            raise click.ClickException("Solo hace falta en Postgres")
+        name = os.environ.get("APP_DB_USER")
+        try:
+            with db.engine.begin() as connection:
+                prepare_app_role(
+                    connection.connection.driver_connection,
+                    name,
+                    os.environ.get("APP_DB_PASSWORD"),
+                )
+        except ValueError as err:
+            raise click.ClickException(str(err)) from err
+        print(f"Usuario {name} listo, con permisos mínimos")
+
     @app.errorhandler(404)
     def not_found(_err):
         return jsonify(errors={"not_found": "No encontrado"}), 404

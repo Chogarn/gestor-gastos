@@ -37,8 +37,10 @@ Docker no usa nada de esto: `vercel.json` y `.vercelignore` le son indiferentes.
 1. Crea un proyecto **nuevo** en Neon (por ejemplo `gestor-gastos-demo`), región cercana a la
    de Vercel (por defecto Vercel usa `iad1`, Washington: elige `us-east-1` o `us-east-2`).
 2. Copia dos cadenas de conexión desde *Connect*:
-   - la **pooled** (host con `-pooler`): la usa la app en Vercel,
-   - la **directa** (sin `-pooler`): solo para correr las migraciones.
+   - la **pooled** (host con `-pooler`): la usa la app en Vercel, con el usuario limitado del
+     paso 2 en lugar del que viene,
+   - la **directa** (sin `-pooler`): solo para correr las migraciones, desde tu PC. Es la del
+     dueño de la base: no la cargues en Vercel.
 
 ### 2. Migraciones (desde tu PC, una vez y después de cada migración nueva)
 
@@ -48,6 +50,14 @@ una imagen aparte, así no se toca la de tu instalación real (que aplica migrac
 
 ```powershell
 docker compose -p gestordemo run --build --rm --no-deps -e DATABASE_URL="postgresql://usuario:clave@ep-xxx.region.aws.neon.tech/neondb?sslmode=require" backend flask db upgrade
+```
+
+Después, con la misma cadena directa, crea el usuario con el que se conecta la app: solo puede
+leer y escribir filas, no tocar tablas ni usuarios. Genera la clave con
+`python -c "import secrets; print(secrets.token_hex(32))"`. Repítelo después de cada migración.
+
+```powershell
+docker compose -p gestordemo run --rm --no-deps -e DATABASE_URL="postgresql://usuario:clave@ep-xxx.region.aws.neon.tech/neondb?sslmode=require" -e APP_DB_USER=gastos_app -e APP_DB_PASSWORD="la-clave-nueva" backend flask preparar-usuario-app
 ```
 
 No se corren en el build de Vercel a propósito: si una migración falla, prefiero verlo en mi
@@ -61,7 +71,7 @@ consola antes de que haya una versión publicada a medias.
 
    | Variable | Valor |
    | --- | --- |
-   | `DATABASE_URL` | la cadena **pooled** de Neon |
+   | `DATABASE_URL` | la cadena **pooled** de Neon, con `gastos_app` y su clave en lugar del usuario que viene |
    | `SECRET_KEY` | una nueva: `python -c "import secrets; print(secrets.token_hex(32))"` |
    | `DEMO_MODE` | `true` |
    | `DEMO_TTL_HOURS` | `24` (opcional) |
