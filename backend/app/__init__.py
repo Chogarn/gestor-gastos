@@ -81,9 +81,6 @@ def check_access_config(config, on_vercel):
         return  # sin registro ni correos
     if on_vercel and not config["APP_URL"]:
         raise RuntimeError("Falta APP_URL: la dirección pública, para los enlaces de los correos")
-    if on_vercel and config["RATELIMIT_STORAGE_URI"].startswith("memory"):
-        # Cada instancia de la función llevaría su propia cuenta de intentos
-        raise RuntimeError("Falta REDIS_URL: en Vercel el límite de intentos necesita Redis")
     # Cookie Secure = servida por HTTPS, o sea publicada
     if config["EMAIL_VERIFICATION"] and config["SESSION_COOKIE_SECURE"] and not config["SMTP_HOST"]:
         raise RuntimeError("Falta SMTP_HOST: sin él no se pueden mandar los correos de verificación")
@@ -111,9 +108,11 @@ def create_app(config=None):
         # Corto a propósito (son datos de dinero), por si queda abierta en otro equipo.
         PERMANENT_SESSION_LIFETIME=timedelta(days=7),
         ON_VERCEL=on_vercel,
-        # Dónde se cuentan los intentos. En memoria alcanza con un solo proceso (Docker); con
-        # varias instancias (Vercel) hace falta un Redis compartido.
-        RATELIMIT_STORAGE_URI=os.environ.get("REDIS_URL", "").strip() or "memory://",
+        # Los intentos se cuentan en la base (app/rate_limits.py): así el límite es el mismo
+        # aunque haya varias instancias del backend, como en Vercel.
+        RATELIMIT_STORAGE_URI="database://",
+        # Si falla ese conteo se sigue en memoria: más flojo, pero la app sigue andando
+        RATELIMIT_IN_MEMORY_FALLBACK_ENABLED=True,
         CONTACT_EMAIL=os.environ.get("CONTACT_EMAIL", "").strip(),
         # Pedir cotizaciones a las APIs públicas (app/rates.py); los tests lo apagan
         EXCHANGE_RATES_ONLINE=os.environ.get("EXCHANGE_RATES_ONLINE", "true").lower() != "false",
@@ -157,13 +156,6 @@ def create_app(config=None):
         raise RuntimeError("Falta DATABASE_URL: en Vercel hace falta una base Postgres (Neon)")
 
     check_access_config(app.config, on_vercel)
-    if not app.config["RATELIMIT_STORAGE_URI"].startswith("memory"):
-        # Si Redis no responde se cuenta en memoria: más flojo, pero la app sigue andando
-        app.config.setdefault("RATELIMIT_IN_MEMORY_FALLBACK_ENABLED", True)
-        app.config.setdefault("RATELIMIT_KEY_PREFIX", "gestor-gastos")
-        app.config.setdefault(
-            "RATELIMIT_STORAGE_OPTIONS", {"socket_connect_timeout": 2, "socket_timeout": 2}
-        )
 
     # Solo activar si hay un proxy de confianza justo delante que SOBRESCRIBE X-Forwarded-For
     # (nginx, Caddy...). El proxy de Next no lo hace y reenvía el que mande el cliente, así que
@@ -174,6 +166,8 @@ def create_app(config=None):
 
     db.init_app(app)
     migrate.init_app(app, db)
+    from . import rate_limits  # noqa: F401  registra el almacenamiento "database://"
+
     limiter.init_app(app)
 
     from .routes.accounts import bp as accounts_bp

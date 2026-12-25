@@ -1,11 +1,11 @@
-"""Descargar todos los datos, eliminar la cuenta y dónde se cuentan los intentos."""
+"""Descargar todos los datos y eliminar la cuenta."""
 
 import json
 
 import pytest
 from helpers import PASSWORD, cat, login, new_expense, new_income, register
 
-from app import client_ip, create_app, db
+from app import client_ip, db
 from app.models import User
 
 
@@ -62,11 +62,12 @@ def delete_account(client, password=PASSWORD):
 
 
 def user_rows():
-    """{tabla: filas} de todas las tablas menos las cotizaciones, que no son de nadie."""
+    """{tabla: filas} de todas las tablas menos las que no son de nadie (cotizaciones y contadores
+    de intentos)."""
     return {
         table.name: db.session.scalar(db.select(db.func.count()).select_from(table))
         for table in db.metadata.sorted_tables
-        if table.name != "exchange_rates"
+        if table.name not in ("exchange_rates", "rate_limits")
     }
 
 
@@ -136,32 +137,3 @@ def test_la_ip_de_vercel_solo_se_usa_en_vercel(app):
         assert client_ip() == "10.0.0.1"
         app.config["ON_VERCEL"] = True
         assert client_ip() == "203.0.113.7"
-
-
-def test_en_vercel_hace_falta_redis(monkeypatch):
-    for name in ("REDIS_URL", "DEMO_MODE"):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("VERCEL", "1")
-    monkeypatch.setenv("SMTP_HOST", "smtp.example")
-    monkeypatch.setenv("APP_URL", "https://gastos.example")
-    config = {"SECRET_KEY": "x", "SQLALCHEMY_DATABASE_URI": "postgresql+psycopg://u:p@h/d"}
-    with pytest.raises(RuntimeError, match="REDIS_URL"):
-        create_app(config)
-
-
-def test_sin_redis_disponible_se_cuenta_en_memoria():
-    app = create_app(
-        {
-            "SQLALCHEMY_DATABASE_URI": "sqlite://",
-            "TESTING": True,
-            "SECRET_KEY": "clave-de-tests",
-            "RATELIMIT_ENABLED": True,
-            "RATELIMIT_STORAGE_URI": "redis://127.0.0.1:1",  # nadie escucha ahí
-        }
-    )
-    with app.app_context():
-        db.create_all()
-        client = app.test_client()
-        statuses = [login(client, "victima@example.com").status_code for _ in range(12)]
-        assert 500 not in statuses
-        assert statuses[-1] == 429

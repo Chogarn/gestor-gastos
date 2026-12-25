@@ -93,16 +93,14 @@ otro de Vercel y otra `SECRET_KEY`. Variables además de `DATABASE_URL` y `SECRE
 | --- | --- |
 | `INVITED_EMAILS` | quién puede registrarse, separados por comas (en Vercel el registro es por invitación por defecto; `REGISTRATION=open` lo abre) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | servidor de correo (puerto 587 o 465). Sin él no arranca |
-| `REDIS_URL` | un Redis para el límite de intentos (Upstash tiene plan gratis): la URL `rediss://...`, no la REST. Sin ella no arranca |
 | `CONTACT_EMAIL` | el correo que se muestra en `/privacy` (es público; opcional) |
 | `APP_URL` | la dirección pública. Opcional si el proyecto expone `VERCEL_PROJECT_PRODUCTION_URL` |
 
 ## Diferencias con Docker
 
-- **Límite de intentos de login**: Flask-Limiter guarda la cuenta en memoria, y en Vercel cada
-  instancia de la función tiene la suya, así que el límite es más flojo. En la demo no hay
-  registro ni contraseñas que adivinar (los usuarios demo tienen una al azar), así que alcanza.
-  La instancia con usuarios reales usa un Redis compartido (`REDIS_URL`).
+- **Límite de intentos de login**: se cuenta en la base (tabla `rate_limits`), igual que en
+  Docker, así que es el mismo para todas las instancias de la función. La diferencia es que en
+  Vercel se conoce la IP de cada visitante y algunos límites son por IP.
 - **Limpieza de demos**: sigue siendo perezosa, al crear una demo nueva (no hay cron). Para
   borrarlas a mano, el mismo comando de las migraciones con `flask limpiar-demos` al final.
 - **Primera petición lenta**: Neon gratis suspende la base tras unos minutos sin uso y la

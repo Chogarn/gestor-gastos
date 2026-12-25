@@ -152,7 +152,6 @@ Variables del archivo `.env` (ver `.env.example`):
 - `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`: servidor de correo para confirmar el email y recuperar la contraseña. Sin `SMTP_HOST` no se manda nada: el correo, con su enlace, sale en `docker compose logs backend`.
 - `EMAIL_VERIFICATION`: pide confirmar el correo antes de entrar. Por defecto, solo si hay `SMTP_HOST`; en producción, siempre.
 - `APP_URL`: dirección pública, para los enlaces de los correos (en producción se arma con `DOMAIN`).
-- `REDIS_URL`: dónde se cuentan los intentos de acceso. Solo hace falta con varias instancias del backend (en Vercel es obligatorio); con Docker alcanza la memoria. Si Redis no responde, se sigue contando en memoria.
 - `CONTACT_EMAIL`: correo que se muestra en la página de privacidad (`/privacy`).
 - `EXCHANGE_RATES_ONLINE`: `false` para no consultar cotizaciones en internet (solo se usan las guardadas o las escritas a mano).
 - `DEMO_MODE`: `true` solo en una instancia pública de muestra, nunca en la que tiene datos reales. La portada muestra "Probar la demo", que crea un usuario temporal con seis meses de datos de ejemplo y entra sin registrarse; cada visitante tiene su propia copia y el registro queda cerrado. Los usuarios demo se borran al cerrar sesión y, pasadas `DEMO_TTL_HOURS` (24), la próxima vez que alguien entra a la demo; `flask limpiar-demos` los borra a mano. `DEMO_MAX_USERS` (200) limita cuántos hay a la vez.
