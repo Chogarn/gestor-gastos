@@ -1,7 +1,9 @@
+import time
 from datetime import date
 
 import pytest
 from helpers import PASSWORD, cat, login, new_expense, new_income, register
+from itsdangerous import TimestampSigner
 
 from app import create_app, db
 from app.models import Account, Category, Expense, Income, User
@@ -96,6 +98,22 @@ def test_login_rejects_bad_credentials(client, app):
     # Mismo mensaje: no revela si el email existe
     assert wrong.json == unknown.json
     assert anonymous.get("/api/auth/me").status_code == 401
+
+
+def test_session_expires_after_7_days_without_use(client, monkeypatch):
+    """El servidor rechaza la cookie vencida (aunque el navegador la siga mandando)."""
+    day = 24 * 60 * 60
+    start = int(time.time())
+    now = start
+    monkeypatch.setattr(TimestampSigner, "get_timestamp", lambda self: now)
+
+    # Usarla antes de los 7 días renueva el plazo: al día 12 sigue valiendo
+    for days in (6, 12):
+        now = start + days * day
+        assert client.get("/api/auth/me").status_code == 200
+
+    now = start + 20 * day  # 8 días sin uso
+    assert client.get("/api/auth/me").status_code == 401
 
 
 def test_session_cookie_is_httponly_and_lax(app):

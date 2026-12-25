@@ -107,7 +107,9 @@ def create_app(config=None):
         # En Vercel siempre es HTTPS, así que ahí viene activada salvo que se diga lo contrario.
         SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", secure_default).lower()
         == "true",
-        PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+        # Días sin usar la app hasta tener que volver a entrar: cada visita renueva el plazo.
+        # Corto a propósito (son datos de dinero), por si queda abierta en otro equipo.
+        PERMANENT_SESSION_LIFETIME=timedelta(days=7),
         ON_VERCEL=on_vercel,
         # Dónde se cuentan los intentos. En memoria alcanza con un solo proceso (Docker); con
         # varias instancias (Vercel) hace falta un Redis compartido.
