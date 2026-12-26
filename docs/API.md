@@ -4,19 +4,26 @@
 
 El navegador llama a `/api/...` en el mismo origen del frontend y Next.js lo reenvía al backend Flask por la red interna de Docker. Los movimientos, plantillas recurrentes y compras en cuotas traen `category` y `category_icon` (el emoji de su categoría, o `null`). Todas las respuestas son JSON (salvo las exportaciones a CSV); los errores de validación llegan como `{"errors": {"campo": "mensaje"}}`.
 
-Todas las rutas, salvo `/api/health`, `/api/auth/register` y `/api/auth/login`, requieren sesión (si no, responden 401). Un recurso de otro usuario responde 404.
+Todas las rutas, salvo `/api/health`, `/api/config` y las de `/api/auth/` (menos `me`), requieren sesión (si no, responden 401). Un recurso de otro usuario responde 404.
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
 | GET | `/api/health` | Estado del servicio |
-| POST | `/api/auth/register` | Crea una cuenta `{email, password}` e inicia sesión |
-| POST | `/api/auth/login` | Inicia sesión `{email, password}` |
+| GET | `/api/config` | Configuración pública `{demo, registration, contact, owner}` (`registration`: `open`, `invite` o `closed`; `contact` y `owner`: correo y responsable que muestra la página de privacidad, o `null`) |
+| POST | `/api/auth/register` | Crea una cuenta `{email, password}`. Sin verificación de correo inicia sesión (201; 409 si el email ya existe, 403 si no está invitado). Con verificación manda el enlace y responde siempre 202 `{verification_pending: true}`, exista o no la cuenta. 403 si el registro está cerrado |
+| POST | `/api/auth/resend-verification` | Vuelve a mandar el enlace de confirmación `{email}`. Siempre 202 |
+| POST | `/api/auth/verify-email` | Confirma el correo con el `{token}` del enlace (vence en 24 h). 204 sin iniciar sesión; 400 si no es válido |
+| POST | `/api/auth/forgot-password` | Manda el enlace para crear una contraseña nueva `{email}`. Siempre 202 |
+| POST | `/api/auth/reset-password` | Cambia la contraseña `{token, password}` (el enlace vence en 30 min y sirve una vez), confirma el correo y cierra todas las sesiones. 204; 400 si algo no es válido |
+| POST | `/api/auth/login` | Inicia sesión `{email, password}`. 403 con `errors.unverified` si falta confirmar el correo |
 | POST | `/api/auth/logout` | Cierra la sesión |
 | GET | `/api/auth/me` | Usuario de la sesión actual `{id, email, name, created_at}` |
 | GET | `/api/profile` | Perfil del usuario con estadísticas (`stats`: gastos, ingresos y categorías) |
 | PATCH | `/api/profile` | Actualiza `{name, currency, dollar_rate}` (nombre vacío = sin nombre; `currency` y `dollar_rate` son opcionales, si no se mandan no se tocan). `currency` es la moneda principal: si todas las cuentas están en ella, cambiarla las cambia también (sin convertir montos); si hay cuentas en otra moneda da 409. `dollar_rate` (`blue`, `oficial`, `bolsa` o `tarjeta`, por defecto `blue`) es qué dólar se usa para convertir pesos argentinos |
 | GET | `/api/rates?from=ARS&to=EUR&date=YYYY-MM-DD` | Cotización: cuánto vale 1 `from` en `to` ese día (`to` por defecto la moneda principal, `date` por defecto hoy). Responde `{from, to, date, rate}`, con `rate` `null` si no se pudo obtener. Monedas válidas: EUR, USD, ARS y la principal |
 | PUT | `/api/profile/password` | Cambia la contraseña `{current_password, new_password}`; cierra las demás sesiones |
+| GET | `/api/profile/export` | Descarga un JSON con todos los datos del usuario |
+| POST | `/api/profile/delete` | Elimina la cuenta y todos sus datos `{password}`, sin vuelta atrás. 204; 400 si la contraseña no es correcta |
 | GET | `/api/expenses?month=YYYY-MM&category_id=N&account_id=N&limit=N&q=texto&date_from=YYYY-MM-DD&date_to=YYYY-MM-DD&min_amount=N&max_amount=N` | Lista de gastos, más recientes primero. Filtros opcionales y combinables: `q` busca en la descripción y el nombre de la categoría (sin distinguir mayúsculas, máx. 100 caracteres); fechas y montos incluyen ambos extremos; `limit` de 1 a 100. Un filtro inválido da 400 con todos los errores juntos |
 | GET | `/api/expenses/export?…` | Los mismos filtros que el listado (sin `limit`: trae todo lo que cumple los filtros), como descarga CSV para Excel en español: UTF-8 con BOM, separador `;`, coma decimal, fechas `dd/mm/aaaa`. Columnas: Fecha, Descripción, Categoría, Cuenta, Monto (en la moneda principal), Detalle (`Recurrente` o `Cuota k/N`), Monto original y Moneda (la de la cuenta). Los textos que empiezan con `=`, `+`, `-` o `@` llevan un apóstrofo adelante para que Excel no los ejecute como fórmula. Nombre del archivo: `gastos-YYYY-MM.csv`, `gastos-<desde>_a_<hasta>.csv` o `gastos-todos.csv`. Un filtro inválido da el mismo 400 |
 | POST | `/api/expenses` | Crea un gasto `{amount, description, date, category_id, account_id, exchange_rate}` (`account_id` opcional: sin él va a la cuenta más antigua del usuario). `amount` va en la moneda de la cuenta; si no es la principal, `exchange_rate` (cuánto vale 1 unidad de la cuenta en la principal) es opcional: sin él se usa la del día del gasto, y si no hay ninguna da 400. La respuesta trae `currency`, `exchange_rate` y `base_amount` (el monto en la moneda principal, que es lo que suman el resumen, los presupuestos y los filtros de monto) |

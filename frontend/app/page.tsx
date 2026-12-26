@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import DemoActions from "@/components/DemoActions";
 import LandingNav from "@/components/LandingNav";
+import { STUDY_NOTICE } from "@/lib/copy";
+import { REPO_URL } from "@/lib/demo";
 
 export const metadata: Metadata = {
   title: "Gestor de gastos · Controla tus ingresos y gastos",
@@ -24,6 +27,22 @@ const FEATURES = [
   {
     title: "Tus datos son solo tuyos",
     text: "Cada cuenta ve únicamente su información. Las contraseñas se guardan cifradas con hash, nunca en texto plano.",
+  },
+];
+
+/** Criterios con los que está hecha: lo que mira quien evalúa el proyecto. */
+const CRITERIA = [
+  {
+    title: "Seguridad desde el diseño",
+    text: "Cerrar sesión o cambiar la contraseña invalida la cookie en todos los dispositivos, y nadie puede averiguar qué correos tienen cuenta.",
+  },
+  {
+    title: "Solo las piezas necesarias",
+    text: "Los límites de intentos se cuentan en PostgreSQL y los recurrentes se generan al entrar: sin otro servicio que pagar, vigilar o que pueda fallar.",
+  },
+  {
+    title: "Probada, también contra abusos",
+    text: "Más de 400 pruebas automáticas, con casos como intentos de acceso en masa, topes de datos y accesos a cuentas ajenas.",
   },
 ];
 
@@ -83,20 +102,48 @@ export default function LandingPage() {
       <main className="flex-1">
         <section className="mx-auto grid w-full max-w-5xl items-center gap-12 px-6 pt-8 pb-16 md:grid-cols-2 md:pt-16">
           <div>
+            <p className="mb-4 inline-block rounded-full bg-emerald-100 px-3 py-1 text-sm font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+              Proyecto personal de estudio
+            </p>
             <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
               Ten claro en qué se va <span className="text-emerald-600">tu dinero</span>
             </h1>
             <p className="mt-5 text-lg text-zinc-600 dark:text-zinc-400">
               Registra tus ingresos y gastos, organízalos por categorías y descubre cada mes cuánto te
-              queda. Simple, rápido y privado.
+              queda. Hecha con Next.js, Flask y PostgreSQL.
             </p>
             <div className="mt-8">
               <DemoActions variant="hero" signupLabel="Crear cuenta" loginLabel="Iniciar sesión" />
             </div>
+            <p className="mt-3 text-sm text-zinc-500">{STUDY_NOTICE}</p>
           </div>
           <div className="flex justify-center md:justify-end">
             <PreviewCard />
           </div>
+        </section>
+
+        <section aria-labelledby="criterios" className="mx-auto w-full max-w-5xl px-6 pb-16">
+          <h2 id="criterios" className="text-2xl font-semibold">
+            Cómo está pensada
+          </h2>
+          <ul className="mt-8 grid gap-6 md:grid-cols-3">
+            {CRITERIA.map((c) => (
+              <li key={c.title} className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+                <h3 className="font-medium">{c.title}</h3>
+                <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{c.text}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-6 text-sm">
+            <a
+              href={`${REPO_URL}#criterios-y-decisiones`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+            >
+              Leer las decisiones técnicas en GitHub →
+            </a>
+          </p>
         </section>
 
         <section aria-labelledby="funciones" className="border-y border-zinc-200 dark:border-zinc-800">
@@ -148,7 +195,10 @@ export default function LandingPage() {
       </main>
 
       <footer className="border-t border-zinc-200 py-6 text-center text-sm text-zinc-500 dark:border-zinc-800">
-        Gestor de gastos
+        Gestor de gastos ·{" "}
+        <Link href="/privacy" className="underline underline-offset-2">
+          Privacidad
+        </Link>
       </footer>
     </div>
   );

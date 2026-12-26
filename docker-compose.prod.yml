@@ -23,17 +23,67 @@ services:
       - caddy_config:/config
     depends_on:
       - frontend
+    networks: [web]
+
+  # La base queda en una red sin salida a internet a la que solo llegan el backend y las
+  # migraciones: ni Caddy ni el frontend pueden conectarse a ella.
+  db:
+    ports: !reset []
+    networks: [datos]
+
+  # Aplica las migraciones como dueño de la base, prepara el usuario limitado y termina.
+  # Así la clave del dueño nunca está en el contenedor que atiende peticiones.
+  migrate:
+    build: ./backend
+    restart: "no"
+    command: ["sh", "-c", "flask db upgrade && flask preparar-usuario-app"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      SECRET_KEY: ${SECRET_KEY:?Define SECRET_KEY en el archivo .env}
+      APP_DB_USER: ${APP_DB_USER:-gastos_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Define APP_DB_PASSWORD en el archivo .env}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [datos]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
 
   frontend:
     # En prod el frontend no se publica: solo Caddy lo alcanza por la red interna.
     # `!reset` quita el puerto 127.0.0.1:3000 del compose base (requiere Compose 2.24+).
     ports: !reset []
+    networks: [web, interna]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
 
   backend:
+    # Sin `flask db upgrade`: de eso se encarga `migrate`
+    command: ["gunicorn", "-b", "0.0.0.0:5000", "--no-control-socket", "wsgi:app"]
+    ports: !reset []
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [interna, datos]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     environment:
+      # Usuario con permisos mínimos: lee y escribe filas, no puede tocar el esquema
+      DATABASE_URL: postgresql+psycopg://${APP_DB_USER:-gastos_app}:${APP_DB_PASSWORD}@db:5432/${POSTGRES_DB}
       # La cookie de sesión solo viaja por HTTPS
       SESSION_COOKIE_SECURE: "true"
+      # Publicada: solo con invitación salvo que se diga otra cosa, y siempre confirmando el
+      # correo (el backend no arranca sin SMTP_HOST, excepto con DEMO_MODE=true y REGISTRATION=closed)
+      REGISTRATION: ${REGISTRATION:-invite}
+      EMAIL_VERIFICATION: "true"
+      APP_URL: https://${DOMAIN}
 
 volumes:
   caddy_data:
   caddy_config:
+
+networks:
+  web:
+  interna: # el backend la usa también para salir a internet (correo, cotizaciones)
+  datos:
+    internal: true

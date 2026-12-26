@@ -64,8 +64,9 @@ export function DemoButton({ className }: { className: string }) {
 
 /**
  * Botones principales de la portada. En modo demo (ver `lib/demo.ts`): "Probar la demo" y
- * "Ver el código", porque la demo está para mostrar el proyecto y el registro está cerrado.
- * Si no, crear cuenta e iniciar sesión, como siempre.
+ * "Ver el código", porque la demo está para mostrar el proyecto; si además el registro está
+ * abierto, crear cuenta e iniciar sesión quedan en la barra de arriba (`LandingNav`).
+ * Sin modo demo, los botones son crear cuenta e iniciar sesión.
  */
 export default function DemoActions({
   variant,
@@ -105,8 +106,7 @@ export default function DemoActions({
         </a>
       </div>
       <p className={s.note}>
-        Sin registrarte: una cuenta con 6 meses de datos de ejemplo · Next.js, Flask, PostgreSQL y
-        Docker
+        Entras sin registrarte, con 6 meses de datos de ejemplo que se borran en 24 h.
       </p>
     </div>
   );

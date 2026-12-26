@@ -1,33 +1,37 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api } from "./api";
+import { api, type PublicConfig } from "./api";
 
-/** Repositorio del proyecto: el botón "Ver el código" de la portada en modo demo */
+/** Repositorio del proyecto: el botón "Ver el código" de la portada */
 export const REPO_URL = "https://github.com/Chogarn/gestor-gastos";
 
 // Una sola petición por carga de página, aunque varios componentes pregunten
-let configPromise: Promise<boolean> | null = null;
+let configPromise: Promise<PublicConfig> | null = null;
 
-function fetchDemoMode() {
+function fetchConfig() {
   configPromise ??= api
     .config()
-    .then((c) => c.demo)
-    .catch(() => false);
+    .catch((): PublicConfig => ({ demo: false, registration: "open", contact: null, owner: null }));
   return configPromise;
 }
 
-/** `true` si el servidor está en modo demo; `undefined` mientras se pregunta. */
-export function useDemoMode() {
-  const [demo, setDemo] = useState<boolean | undefined>(undefined);
+/** Configuración pública del servidor; `undefined` mientras se pregunta. */
+export function usePublicConfig() {
+  const [config, setConfig] = useState<PublicConfig | undefined>(undefined);
   useEffect(() => {
     let active = true;
-    fetchDemoMode().then((value) => {
-      if (active) setDemo(value);
+    fetchConfig().then((value) => {
+      if (active) setConfig(value);
     });
     return () => {
       active = false;
     };
   }, []);
-  return demo;
+  return config;
+}
+
+/** `true` si el servidor está en modo demo; `undefined` mientras se pregunta. */
+export function useDemoMode() {
+  return usePublicConfig()?.demo;
 }

@@ -1,4 +1,9 @@
+import os
+
 PASSWORD = "clave-segura-1"
+
+# Base de los tests: SQLite en memoria, o la de TEST_DATABASE_URL (Postgres, como en el CI)
+TEST_DB_URL = os.environ.get("TEST_DATABASE_URL") or "sqlite://"
 
 
 def register(client, email, password=PASSWORD):

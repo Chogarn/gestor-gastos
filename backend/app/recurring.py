@@ -10,6 +10,7 @@ from datetime import date
 
 from . import db
 from .models import EXPENSE, Expense, Income, RecurringTransaction, User
+from .quotas import remaining
 from .rates import movement_rate, to_base
 from .schedule import occurrences, period_start
 
@@ -49,11 +50,17 @@ def generate_for_template(template, today=None):
     current_period = period_start(frequency, today or date.today())
     last_period = period_start(frequency, last) if last else None
 
+    room = None  # lugar hasta el tope del usuario; se cuenta solo si hay algo que generar
     for day in occurrences(template):
         if period_start(frequency, day) > current_period:
             break
         if last_period is not None and period_start(frequency, day) <= last_period:
             continue
+        if room is None:
+            room = remaining(model, template.user_id)
+        if room == 0:
+            break
+        room -= 1
         rate = movement_rate(day, template.account, user)
         if rate is None:
             break

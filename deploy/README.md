@@ -1,7 +1,8 @@
 # Despliegue en un servidor con HTTPS
 
 Caddy va delante de la app, obtiene el certificado de Let's Encrypt y lo renueva solo.
-Solo Caddy publica puertos (80/443); el frontend y el backend quedan en la red interna.
+Solo Caddy publica puertos (80/443); el frontend y el backend quedan en la red interna, y la
+base en otra red sin salida a internet a la que solo llegan el backend y las migraciones.
 
 > Si la app la vas a usar solo tú, considera Tailscale: no hace falta dominio ni abrir puertos.
 
@@ -10,6 +11,8 @@ Solo Caddy publica puertos (80/443); el frontend y el backend quedan en la red i
 - Un servidor (VPS) con Docker y Docker Compose 2.24 o superior.
 - Un dominio cuyo registro DNS `A` apunte a la IP del servidor.
 - El firewall del servidor debe dejar pasar solo 22 (SSH), 80 y 443 (TCP, y 443/UDP para HTTP/3).
+  Usa el firewall del proveedor: los puertos que publica Docker se saltan las reglas de `ufw`.
+- SSH solo con clave, sin contraseña (`PasswordAuthentication no`).
 
 ## Primer despliegue
 
@@ -24,7 +27,14 @@ Edita `.env`:
 - `SECRET_KEY` y `POSTGRES_PASSWORD`: genera valores **nuevos**, no reutilices los de tu PC:
   `python -c "import secrets; print(secrets.token_hex(32))"`
 - `POSTGRES_USER` y `POSTGRES_DB`: los que quieras.
+- `APP_DB_PASSWORD`: otra clave nueva, distinta de `POSTGRES_PASSWORD`. Es la del usuario con el
+  que se conecta la app (`gastos_app`), que solo puede leer y escribir filas. El servicio
+  `migrate` lo crea en cada arranque, después de las migraciones, y termina.
 - `DOMAIN`: tu dominio, por ejemplo `gastos.midominio.com`.
+- `INVITED_EMAILS`: quién puede registrarse, separados por comas (incluye el tuyo). Para abrir
+  el registro a cualquiera, `REGISTRATION=open`.
+- `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` y `MAIL_FROM`: el servidor de correo. Es obligatorio
+  (salvo con `DEMO_MODE=true` y `REGISTRATION=closed`): sin él el backend no arranca, porque nadie podría confirmar su cuenta.
 
 Levanta:
 
@@ -52,7 +62,8 @@ scripts/backup.sh -f docker-compose.prod.yml   # copia de seguridad antes de mig
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```
 
-Las migraciones se aplican solas al arrancar el backend.
+Las migraciones las aplica solas el servicio `migrate` antes de que arranque el backend. Si
+fallan, el backend no arranca: mira `logs migrate`.
 
 ## Migrar tus datos actuales
 
@@ -72,7 +83,11 @@ En el servidor, con el stack ya levantado una vez (para que existan la base y el
 cd gestor-gastos
 mkdir -p backups && mv ~/backup-AAAAMMDD-HHMMSS.sql.gz backups/
 scripts/restore.sh -f docker-compose.prod.yml backups/backup-AAAAMMDD-HHMMSS.sql.gz
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d   # repone los permisos de la app
 ```
+
+Usa una copia hecha con el `backup.sh` actual: las anteriores al 25/12/2026 nombran al usuario de
+Postgres de tu PC y fallan si en el servidor se llama distinto.
 
 Todas las sesiones de tu PC no valen en el servidor (otra `SECRET_KEY`); inicia sesión de nuevo.
 

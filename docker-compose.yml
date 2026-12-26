@@ -24,10 +24,22 @@ services:
       SECRET_KEY: ${SECRET_KEY:?Define SECRET_KEY en el archivo .env}
       # Ponlo en true cuando sirvas la app por HTTPS
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
-      # Modo demo (ver .env.example): solo en una instancia de muestra
+      # Modo demo (ver .env.example): solo en una instancia pública, nunca con tus datos
       DEMO_MODE: ${DEMO_MODE:-false}
       DEMO_TTL_HOURS: ${DEMO_TTL_HOURS:-24}
       DEMO_MAX_USERS: ${DEMO_MAX_USERS:-200}
+      # Registro y correos (ver .env.example)
+      REGISTRATION: ${REGISTRATION:-}
+      INVITED_EMAILS: ${INVITED_EMAILS:-}
+      EMAIL_VERIFICATION: ${EMAIL_VERIFICATION:-}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      CONTACT_NAME: ${CONTACT_NAME:-}
     depends_on:
       db:
         condition: service_healthy

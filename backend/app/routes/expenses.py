@@ -6,6 +6,7 @@ from ..auth import current_user_id, get_owned_or_404, require_login
 from ..export import transactions_csv
 from ..filters import filtered_transactions
 from ..models import EXPENSE, Category, Expense
+from ..quotas import check_quota
 from ..schemas import ValidationError, validate_transaction
 from ..suggest import MAX_DESCRIPTION, suggest_category
 
@@ -47,6 +48,7 @@ def export_expenses():
 
 @bp.post("/expenses")
 def create_expense():
+    check_quota(Expense, current_user_id())
     fields = validate_transaction(request.get_json(silent=True))
     _check_category(fields["category_id"])
     fields["account_id"] = resolve_account(fields["account_id"])

@@ -3,15 +3,17 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { REPO_URL, useDemoMode } from "@/lib/demo";
+import { REPO_URL, usePublicConfig } from "@/lib/demo";
 
-const buttonBase = "rounded-md px-4 py-2 text-sm font-medium";
+const buttonBase = "whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium sm:px-4";
 
 /** Barra superior de la página de inicio: adapta los botones según haya sesión o no. */
 export default function LandingNav() {
   // undefined mientras se comprueba, para no mostrar botones equivocados por un instante
   const [loggedIn, setLoggedIn] = useState<boolean | undefined>(undefined);
-  const demo = useDemoMode();
+  const config = usePublicConfig();
+  // Solo demo: sin cuentas que crear ni con las que entrar
+  const demoOnly = config?.demo && config.registration === "closed";
 
   useEffect(() => {
     api
@@ -21,7 +23,7 @@ export default function LandingNav() {
   }, []);
 
   return (
-    <header className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 p-6">
+    <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 p-6">
       <Link href="/" className="flex items-center gap-2 text-lg font-semibold">
         <span
           aria-hidden="true"
@@ -32,7 +34,7 @@ export default function LandingNav() {
         Gestor de gastos
       </Link>
 
-      <nav aria-label="Acceso" className="flex items-center gap-2 min-h-10">
+      <nav aria-label="Acceso" className="ml-auto flex min-h-10 shrink-0 items-center gap-1 sm:gap-2">
         {loggedIn === true && (
           <Link
             href="/dashboard"
@@ -41,8 +43,7 @@ export default function LandingNav() {
             Ir a mi panel
           </Link>
         )}
-        {/* En modo demo el registro está cerrado: el botón de la demo está en la portada */}
-        {loggedIn === false && demo === true && (
+        {loggedIn === false && demoOnly && (
           <a
             href={REPO_URL}
             target="_blank"
@@ -52,7 +53,7 @@ export default function LandingNav() {
             Ver el código
           </a>
         )}
-        {loggedIn === false && demo === false && (
+        {loggedIn === false && config && !demoOnly && (
           <>
             <Link
               href="/login"
@@ -62,7 +63,12 @@ export default function LandingNav() {
             </Link>
             <Link
               href="/register"
-              className={`${buttonBase} bg-emerald-600 text-white hover:bg-emerald-700`}
+              className={`${buttonBase} ${
+                // Con demo, el botón que tiene que destacar es "Probar la demo"
+                config.demo
+                  ? "border border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                  : "bg-emerald-600 text-white hover:bg-emerald-700"
+              }`}
             >
               Crear cuenta
             </Link>

@@ -4,8 +4,8 @@ from datetime import date
 
 from flask import Blueprint, g, jsonify, request
 
-from .. import db
-from ..auth import require_login
+from .. import db, limiter
+from ..auth import current_user_id, require_login
 from ..models import ACCOUNT_CURRENCIES
 from ..rates import get_rate
 from ..schemas import ValidationError
@@ -20,6 +20,8 @@ def handle_validation_error(err):
 
 
 @bp.get("/rates")
+# Cada fecha nueva es un pedido a una API ajena y una fila en la caché
+@limiter.limit("60 per minute", key_func=lambda: f"cotizaciones:{current_user_id()}")
 def rate():
     """`?from=USD&to=EUR&date=YYYY-MM-DD` (`to` y `date` opcionales: la moneda principal
     y hoy). Devuelve `rate` = cuánto vale 1 `from` en `to`, o null si no se pudo obtener

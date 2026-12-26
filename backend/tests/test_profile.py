@@ -1,8 +1,9 @@
 import pytest
-from helpers import PASSWORD, login, new_expense, new_income, register
+from helpers import PASSWORD, TEST_DB_URL, login, new_expense, new_income, register
 
 from app import create_app, db
 from app.models import User
+from app.user_data import delete_users
 
 NEW_PASSWORD = "otra-clave-nueva-2"
 
@@ -138,7 +139,7 @@ def test_change_password_closes_other_sessions(client, app):
 
 
 def test_session_of_deleted_account_is_rejected(client):
-    User.query.filter_by(email="ana@example.com").delete()
+    delete_users([User.query.filter_by(email="ana@example.com").one().id])
     db.session.commit()
     assert client.get("/api/auth/me").status_code == 401
 
@@ -146,7 +147,7 @@ def test_session_of_deleted_account_is_rejected(client):
 def test_change_password_is_rate_limited():
     app = create_app(
         {
-            "SQLALCHEMY_DATABASE_URI": "sqlite://",
+            "SQLALCHEMY_DATABASE_URI": TEST_DB_URL,
             "TESTING": True,
             "SECRET_KEY": "clave-de-tests",
             "RATELIMIT_ENABLED": True,

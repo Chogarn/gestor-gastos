@@ -53,6 +53,8 @@ class User(db.Model):
     # Usuario temporal del modo demo (app/demo.py): lo crea el botón "Probar la demo" con
     # datos de ejemplo y se borra al cerrar sesión o pasadas DEMO_TTL_HOURS.
     is_demo = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
+    # Confirmó el correo (app/verification.py). Sin confirmar no se puede iniciar sesión.
+    email_verified = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
     created_at = db.Column(
         db.DateTime(timezone=True), nullable=False, server_default=db.func.now()
     )
@@ -515,3 +517,13 @@ class ExchangeRate(db.Model):
     quote = db.Column(db.String(3), nullable=False)
     source = db.Column(db.String(30), nullable=False)
     rate = db.Column(db.Numeric(20, 10), nullable=False)
+
+
+# Contador de intentos de una ventana de tiempo (login, correos...). Lo maneja
+# app/rate_limits.py; `key` es una huella, no el email ni la IP. Las filas vencidas se borran solas.
+class RateLimit(db.Model):
+    __tablename__ = "rate_limits"
+
+    key = db.Column(db.String(64), primary_key=True)
+    count = db.Column(db.Integer, nullable=False)
+    expires_at = db.Column(db.Double, nullable=False, index=True)  # segundos, como time.time()

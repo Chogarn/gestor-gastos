@@ -3,6 +3,7 @@ from flask import Blueprint, jsonify, request
 from .. import db
 from ..auth import current_user_id, get_owned_or_404, require_login
 from ..models import EXPENSE, KINDS, Category
+from ..quotas import check_quota
 from ..schemas import ValidationError, validate_budget, validate_category, validate_icon
 
 bp = Blueprint("categories", __name__)
@@ -33,6 +34,7 @@ def create_category():
     user_id = current_user_id()
     if Category.query.filter_by(user_id=user_id, **fields).first():
         return jsonify(errors={"name": "Ya existe esa categoría"}), 409
+    check_quota(Category, user_id)
     category = Category(user_id=user_id, icon=icon, **fields)
     db.session.add(category)
     db.session.commit()

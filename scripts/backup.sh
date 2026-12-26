@@ -25,8 +25,10 @@ FILE="$DIR/backup-$(date +%Y%m%d-%H%M%S).sql.gz"
 
 # --clean --if-exists: el volcado borra y recrea los objetos, así restore.sh puede
 # aplicarse sobre una base que ya tiene datos.
+# --no-owner --no-privileges: la copia no nombra usuarios de Postgres, así se puede restaurar
+# en un servidor donde se llamen distinto. Los permisos los repone el servicio `migrate`.
 echo "Volcando la base de datos a $FILE ..."
-if ! "${COMPOSE[@]}" exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" --clean --if-exists "$POSTGRES_DB"' \
+if ! "${COMPOSE[@]}" exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" --clean --if-exists --no-owner --no-privileges "$POSTGRES_DB"' \
     | gzip > "$FILE"; then
   rm -f "$FILE"
   echo "Error: falló pg_dump (¿está levantado el servicio db?)." >&2
