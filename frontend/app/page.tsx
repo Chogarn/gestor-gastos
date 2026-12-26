@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import DemoActions from "@/components/DemoActions";
+import InstallLink from "@/components/InstallLink";
 import LandingNav from "@/components/LandingNav";
 import { STUDY_NOTICE } from "@/lib/copy";
 import { REPO_URL } from "@/lib/demo";
@@ -115,6 +116,7 @@ export default function LandingPage() {
             <div className="mt-8">
               <DemoActions variant="hero" signupLabel="Crear cuenta" loginLabel="Iniciar sesión" />
             </div>
+            <InstallLink />
             <p className="mt-3 text-sm text-zinc-500">{STUDY_NOTICE}</p>
           </div>
           <div className="flex justify-center md:justify-end">

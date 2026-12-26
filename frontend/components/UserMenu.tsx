@@ -1,20 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "@/lib/api";
+import { promptInstall, useCanInstall } from "@/lib/install";
+import InstallHelp from "./InstallHelp";
 
 type Props = { user: User; onLogout: () => void };
 
 const itemClass =
   "block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-zinc-100 focus-visible:bg-zinc-100 dark:hover:bg-zinc-900 dark:focus-visible:bg-zinc-900";
 
-/** Avatar con la inicial que abre un menú: perfil y cerrar sesión. */
+/** Avatar con la inicial que abre un menú: perfil, instalar la app y cerrar sesión. */
 export default function UserMenu({ user, onLogout }: Props) {
   const [open, setOpen] = useState(false);
+  const canInstall = useCanInstall();
+  const [installHelp, setInstallHelp] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const displayName = user.name || user.email;
+
+  const closeInstallHelp = useCallback(() => {
+    setInstallHelp(false);
+    buttonRef.current?.focus();
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -97,12 +106,25 @@ export default function UserMenu({ user, onLogout }: Props) {
             >
               Mi perfil
             </Link>
+            {canInstall && (
+              <button
+                role="menuitem"
+                onClick={async () => {
+                  setOpen(false);
+                  setInstallHelp(!(await promptInstall()));
+                }}
+                className={itemClass}
+              >
+                Instalar app
+              </button>
+            )}
             <button role="menuitem" onClick={onLogout} className={itemClass}>
               Cerrar sesión
             </button>
           </div>
         </div>
       )}
+      {installHelp && <InstallHelp onClose={closeInstallHelp} />}
     </div>
   );
 }

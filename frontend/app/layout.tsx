@@ -38,6 +38,15 @@ const THEME_SCRIPT = `
   } catch (e) {}
 `;
 
+// El navegador avisa una sola vez que la app se puede instalar, a veces antes de que React
+// hidrate: se guarda para el botón "Instalar app" (lib/install.ts).
+const INSTALL_SCRIPT = `
+  addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    window.installPrompt = e;
+  });
+`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -46,6 +55,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">
         {children}
