@@ -44,6 +44,7 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
 - **Perfil**: nombre, moneda principal (10 monedas), tipo de dólar, estadísticas, cambio de contraseña, descarga de todos tus datos (JSON) y eliminación de la cuenta.
 - **Navegación en dos niveles**: arriba las páginas (Resumen, Gastos, Ingresos, Cuentas, con la actual marcada como una solapa) y abajo una barra fija con las secciones de cada una; la sección elegida queda en la dirección, así que recargar o volver atrás la conserva.
 - **Modo claro/oscuro** sin parpadeo al cargar, y diseño responsive con botón flotante "+" para cargar rápido en el móvil.
+- **Instalable en el celular o la compu** (PWA), con su ícono y a pantalla completa. Sin conexión muestra un aviso propio, y nunca guarda datos de la cuenta en el dispositivo.
 
 ## Stack
 

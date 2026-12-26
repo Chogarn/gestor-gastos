@@ -44,7 +44,11 @@ const nextConfig: NextConfig = {
   // No anunciar "X-Powered-By: Next.js"
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Que un cambio en el service worker llegue enseguida a quien ya lo tiene
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
+    ];
   },
   async rewrites() {
     if (onVercel) return [];
