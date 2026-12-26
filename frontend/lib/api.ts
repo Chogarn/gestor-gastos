@@ -28,6 +28,8 @@ export type PublicConfig = {
   registration: "open" | "invite" | "closed";
   /** Correo de quien administra la instancia (página de privacidad) */
   contact: string | null;
+  /** Nombre del responsable de los datos (página de privacidad) */
+  owner: string | null;
 };
 
 export type Profile = User & {

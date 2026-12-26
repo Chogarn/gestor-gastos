@@ -9,7 +9,7 @@ Todas las rutas, salvo `/api/health`, `/api/config` y las de `/api/auth/` (menos
 | Método | Ruta | Descripción |
 | --- | --- | --- |
 | GET | `/api/health` | Estado del servicio |
-| GET | `/api/config` | Configuración pública `{demo, registration, contact}` (`registration`: `open`, `invite` o `closed`; `contact`: correo de la página de privacidad o `null`) |
+| GET | `/api/config` | Configuración pública `{demo, registration, contact, owner}` (`registration`: `open`, `invite` o `closed`; `contact` y `owner`: correo y responsable que muestra la página de privacidad, o `null`) |
 | POST | `/api/auth/register` | Crea una cuenta `{email, password}`. Sin verificación de correo inicia sesión (201; 409 si el email ya existe, 403 si no está invitado). Con verificación manda el enlace y responde siempre 202 `{verification_pending: true}`, exista o no la cuenta. 403 si el registro está cerrado |
 | POST | `/api/auth/resend-verification` | Vuelve a mandar el enlace de confirmación `{email}`. Siempre 202 |
 | POST | `/api/auth/verify-email` | Confirma el correo con el `{token}` del enlace (vence en 24 h). 204 sin iniciar sesión; 400 si no es válido |

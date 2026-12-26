@@ -34,7 +34,7 @@ Edita `.env`:
 - `INVITED_EMAILS`: quién puede registrarse, separados por comas (incluye el tuyo). Para abrir
   el registro a cualquiera, `REGISTRATION=open`.
 - `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` y `MAIL_FROM`: el servidor de correo. Es obligatorio
-  (salvo con `DEMO_MODE=true`): sin él el backend no arranca, porque nadie podría confirmar su cuenta.
+  (salvo con `DEMO_MODE=true` y `REGISTRATION=closed`): sin él el backend no arranca, porque nadie podría confirmar su cuenta.
 
 Levanta:
 

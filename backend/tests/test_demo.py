@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from app import db
+from app import create_app, db
 from app.demo import delete_expired_demos
 from app.models import (
     Account,
@@ -18,7 +18,7 @@ from app.models import (
     Transfer,
     User,
 )
-from helpers import register
+from helpers import login, new_expense, register
 
 USER_TABLES = (
     Account,
@@ -34,7 +34,7 @@ USER_TABLES = (
 
 @pytest.fixture
 def demo_app(app):
-    app.config["DEMO_MODE"] = True
+    app.config.update(DEMO_MODE=True, REGISTRATION="closed")
     return app
 
 
@@ -62,13 +62,13 @@ def age(user_id, hours):
 
 
 def test_sin_modo_demo_no_hay_endpoint(app):
-    assert app.test_client().get("/api/config").json == {"demo": False, "registration": "open", "contact": None}
+    assert app.test_client().get("/api/config").json == {"demo": False, "registration": "open", "contact": None, "owner": None}
     assert app.test_client().post("/api/auth/demo").status_code == 404
     assert User.query.count() == 0
 
 
 def test_config_avisa_el_modo_demo(demo_app):
-    assert demo_app.test_client().get("/api/config").json == {"demo": True, "registration": "closed", "contact": None}
+    assert demo_app.test_client().get("/api/config").json == {"demo": True, "registration": "closed", "contact": None, "owner": None}
 
 
 def test_la_demo_crea_un_usuario_con_datos_y_abre_sesion(demo_app):
@@ -111,6 +111,72 @@ def test_en_modo_demo_el_registro_esta_cerrado(demo_app):
     resp = register(demo_app.test_client(), "ana@example.com")
     assert resp.status_code == 403
     assert User.query.count() == 0
+
+
+def test_la_demo_puede_convivir_con_cuentas_reales(demo_app):
+    demo_app.config["REGISTRATION"] = "open"
+    config = demo_app.test_client().get("/api/config").json
+    assert (config["demo"], config["registration"]) == (True, "open")
+    _, demo_user = start_demo(demo_app)
+    real = demo_app.test_client()
+    assert register(real, "ana@example.com").status_code == 201
+    assert new_expense(real).status_code == 201
+    me = real.get("/api/auth/me").json
+    assert me["is_demo"] is False
+    age(me["id"], 24 * 365)
+    age(demo_user["id"], 25)
+
+    # La limpieza se lleva la demo vencida y no toca la cuenta real, por vieja que sea
+    start_demo(demo_app)
+    assert db.session.get(User, demo_user["id"]) is None
+    assert len(real.get("/api/expenses").json) == 1
+    # Cerrar sesión en una cuenta real no la borra
+    real.post("/api/auth/logout")
+    assert login(real, "ana@example.com").status_code == 200
+
+
+@pytest.mark.parametrize("registration, expected", [(None, "closed"), ("open", "open")])
+def test_registro_por_defecto_en_modo_demo(monkeypatch, registration, expected):
+    monkeypatch.setenv("DEMO_MODE", "true")
+    monkeypatch.delenv("VERCEL", raising=False)
+    monkeypatch.delenv("REGISTRATION", raising=False)
+    if registration:
+        monkeypatch.setenv("REGISTRATION", registration)
+    app = create_app({"SECRET_KEY": "x", "SQLALCHEMY_DATABASE_URI": "sqlite://"})
+    assert app.config["REGISTRATION"] == expected
+
+
+def test_demo_con_registro_en_vercel_necesita_correo(monkeypatch):
+    for name in ("SMTP_HOST", "EMAIL_VERIFICATION"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("DEMO_MODE", "true")
+    monkeypatch.setenv("REGISTRATION", "open")
+    monkeypatch.setenv("APP_URL", "https://gastos.example")
+    with pytest.raises(RuntimeError, match="SMTP_HOST"):
+        create_app({"SECRET_KEY": "x", "SQLALCHEMY_DATABASE_URI": "postgresql+psycopg://u:p@h/d"})
+
+
+def test_en_vercel_una_ip_no_ocupa_todas_las_demos():
+    app = create_app(
+        {
+            "SQLALCHEMY_DATABASE_URI": "sqlite://",
+            "TESTING": True,
+            "SECRET_KEY": "clave-de-tests",
+            "RATELIMIT_ENABLED": True,
+            "DEMO_MODE": True,
+            "ON_VERCEL": True,
+        }
+    )
+    with app.app_context():
+        db.create_all()
+
+        def start(ip):
+            headers = {"X-Vercel-Forwarded-For": ip}
+            return app.test_client().post("/api/auth/demo", headers=headers).status_code
+
+        assert [start("203.0.113.1") for _ in range(6)] == [201] * 5 + [429]
+        assert start("203.0.113.2") == 201
 
 
 def test_cerrar_sesion_borra_el_usuario_demo_y_sus_datos(demo_app):

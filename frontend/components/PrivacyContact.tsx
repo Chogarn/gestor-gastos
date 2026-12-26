@@ -3,12 +3,14 @@
 import { REPO_URL, usePublicConfig } from "@/lib/demo";
 import { authLink } from "./AuthCard";
 
-/** A quién escribir: el correo de quien administra esta instancia (`CONTACT_EMAIL`) o, si no
+/** Responsable y a quién escribir: quien administra esta instancia (`CONTACT_NAME`, `CONTACT_EMAIL`) o, si no
  * lo configuró, el repositorio del proyecto. */
 export default function PrivacyContact() {
-  const contact = usePublicConfig()?.contact;
+  const config = usePublicConfig();
+  const contact = config?.contact;
   return contact ? (
     <p>
+      {config.owner && <>El responsable de tus datos es {config.owner}. </>}
       Escribe a{" "}
       <a href={`mailto:${contact}`} className={authLink}>
         {contact}

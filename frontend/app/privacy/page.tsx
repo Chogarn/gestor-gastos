@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import PrivacyContact from "@/components/PrivacyContact";
+import { authLink } from "@/components/AuthCard";
 
 export const metadata: Metadata = { title: "Privacidad · Gestor de gastos" };
 
@@ -29,6 +30,13 @@ export default function PrivacyPage() {
         <p className="text-sm text-zinc-500">Actualizado el {UPDATED}</p>
       </div>
 
+      <Section title="Un proyecto de estudio">
+        <p>
+          Gestor de gastos es un proyecto personal, sin fines comerciales. Si solo quieres verlo,
+          la demo usa datos de ejemplo y no pide ninguno tuyo.
+        </p>
+      </Section>
+
       <Section title="Qué se guarda">
         <ul className="list-disc space-y-2 pl-5">
           <li>Tu correo, tu nombre si lo pones y tus preferencias de moneda.</li>
@@ -45,7 +53,8 @@ export default function PrivacyPage() {
 
       <Section title="Para qué se usa">
         <p>
-          Solo para mostrarte tus finanzas y dejarte entrar. No hay publicidad ni herramientas de
+          Solo para mostrarte tus finanzas y dejarte entrar: es lo necesario para darte el servicio
+          que pides al crear la cuenta. No hay publicidad ni herramientas de
           seguimiento, y tus datos no se venden.
         </p>
         <p>
@@ -61,12 +70,16 @@ export default function PrivacyPage() {
       <Section title="Quién más interviene">
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            Los servicios donde está alojada la app y su base de datos, que pueden registrar datos
-            técnicos como tu dirección IP.
+            Los servicios donde está alojada: Vercel (la app) y Neon (la base de datos, en
+            Fráncfort). Pueden registrar datos técnicos como tu dirección IP.
           </li>
           <li>
-            El servicio de correo, que recibe tu dirección para mandarte los enlaces de confirmar
+            Gmail, de Google, que recibe tu dirección para mandarte los enlaces de confirmar
             tu cuenta y recuperar la contraseña.
+          </li>
+          <li>
+            Los tres son empresas de Estados Unidos, así que parte de esos datos puede tratarse
+            fuera de la Unión Europea.
           </li>
           <li>
             argentinadatos.com y Frankfurter, para las cotizaciones. Solo se les pide el valor de
@@ -88,12 +101,29 @@ export default function PrivacyPage() {
       <Section title="Tus datos son tuyos">
         <p>
           Desde <strong>Mi perfil</strong> puedes descargar todo en un archivo o eliminar tu cuenta.
-          Al eliminarla, tus datos se borran al instante de la app; pueden seguir un tiempo en las
-          copias de seguridad, hasta que se renuevan.
+          Al eliminarla, tus datos se borran al instante de la app; pueden seguir unas horas en el
+          historial de la base de datos. Si no la eliminas, se guardan mientras exista tu cuenta.
+        </p>
+        <p>
+          No hay copias de seguridad: si te importa lo que cargas, descárgalo de vez en cuando.
+        </p>
+        <p>
+          También puedes pedir acceder a tus datos, corregirlos, borrarlos o limitar su uso
+          escribiendo al contacto de abajo. Si crees que no se respetan tus derechos, puedes
+          reclamar ante la{" "}
+          <a
+            href="https://www.aepd.es"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={authLink}
+          >
+            Agencia Española de Protección de Datos
+          </a>
+          .
         </p>
       </Section>
 
-      <Section title="Contacto">
+      <Section title="Responsable y contacto">
         <PrivacyContact />
       </Section>
     </main>

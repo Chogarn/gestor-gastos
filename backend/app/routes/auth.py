@@ -134,10 +134,6 @@ def register():
     confirmar el correo y responde siempre lo mismo (202)."""
     started = time.monotonic()
     config = current_app.config
-    if config["DEMO_MODE"]:
-        # En la demo pública solo se entra con usuarios temporales: así nadie carga datos
-        # reales en un servidor de muestra
-        return jsonify(errors={"auth": "Esta es una demo: el registro está cerrado"}), 403
     if config["REGISTRATION"] == "closed":
         return jsonify(errors={"auth": "El registro está cerrado"}), 403
 
@@ -254,7 +250,11 @@ def reset_password():
 
 
 @bp.post("/auth/demo")
-@limiter.limit("10 per minute")  # contador compartido (todos llegan por el proxy de Next)
+# Que una sola persona no ocupe todos los lugares (DEMO_MAX_USERS). En Docker no se conoce la
+# IP y es un contador compartido, así que ahí no se puede limitar por hora
+@limiter.limit(
+    lambda: "5 per minute;20 per hour" if current_app.config["ON_VERCEL"] else "10 per minute"
+)
 def demo():
     """Crea un usuario demo con datos de ejemplo y le abre la sesión (ver app/demo.py)."""
     config = current_app.config

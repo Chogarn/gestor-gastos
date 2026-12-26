@@ -90,8 +90,8 @@ def check_access_config(config, on_vercel):
     que se registra y nunca recibe el correo."""
     if config["REGISTRATION"] not in REGISTRATION_MODES:
         raise RuntimeError(f"REGISTRATION debe ser uno de: {', '.join(REGISTRATION_MODES)}")
-    if config["DEMO_MODE"]:
-        return  # sin registro ni correos
+    if config["DEMO_MODE"] and config["REGISTRATION"] == "closed":
+        return  # solo demo: sin cuentas ni correos
     if on_vercel and not config["APP_URL"]:
         raise RuntimeError("Falta APP_URL: la dirección pública, para los enlaces de los correos")
     # Cookie Secure = servida por HTTPS, o sea publicada
@@ -107,6 +107,8 @@ def create_app(config=None):
     secure_default = "true" if on_vercel else ""
     smtp_host = os.environ.get("SMTP_HOST", "").strip()
     smtp_user = os.environ.get("SMTP_USER", "").strip()
+    demo_mode = os.environ.get("DEMO_MODE", "").lower() == "true"
+    registration_default = "closed" if demo_mode else "invite" if on_vercel else "open"
     verification_default = "true" if on_vercel or smtp_host else "false"
     app.config.update(
         SQLALCHEMY_DATABASE_URI=db_url,
@@ -127,20 +129,19 @@ def create_app(config=None):
         # Si falla ese conteo se sigue en memoria: más flojo, pero la app sigue andando
         RATELIMIT_IN_MEMORY_FALLBACK_ENABLED=True,
         CONTACT_EMAIL=os.environ.get("CONTACT_EMAIL", "").strip(),
+        CONTACT_NAME=os.environ.get("CONTACT_NAME", "").strip(),
         # Pedir cotizaciones a las APIs públicas (app/rates.py); los tests lo apagan
         EXCHANGE_RATES_ONLINE=os.environ.get("EXCHANGE_RATES_ONLINE", "true").lower() != "false",
-        # Modo demo (app/demo.py): botón "Probar la demo" con usuarios temporales y registro
-        # cerrado. Para publicar la app como muestra, nunca en la instancia con datos reales.
-        DEMO_MODE=os.environ.get("DEMO_MODE", "").lower() == "true",
+        # Modo demo (app/demo.py): botón "Probar la demo" con usuarios temporales. Puede convivir
+        # con cuentas normales: el registro queda cerrado salvo que REGISTRATION diga otra cosa.
+        DEMO_MODE=demo_mode,
         # Horas que vive un usuario demo antes de borrarse
         DEMO_TTL_HOURS=int(os.environ.get("DEMO_TTL_HOURS", "24")),
         # Tope de usuarios demo vivos a la vez: frena que alguien llene el disco
         DEMO_MAX_USERS=int(os.environ.get("DEMO_MAX_USERS", "200")),
         # Quién puede crear una cuenta: "open", "invite" (solo INVITED_EMAILS) o "closed".
-        # En Vercel, si no se dice nada, solo con invitación.
-        REGISTRATION=(
-            os.environ.get("REGISTRATION") or ("invite" if on_vercel else "open")
-        ).strip().lower(),
+        # Si no se dice nada: cerrado en modo demo y solo con invitación en Vercel.
+        REGISTRATION=(os.environ.get("REGISTRATION") or registration_default).strip().lower(),
         INVITED_EMAILS=email_list(os.environ.get("INVITED_EMAILS", "")),
         # Pedir que se confirme el correo antes de entrar (app/verification.py)
         EMAIL_VERIFICATION=(
@@ -225,11 +226,12 @@ def create_app(config=None):
     @app.get("/api/config")
     def public_config():
         """Lo que el frontend necesita saber antes de iniciar sesión (demo, registro y contacto)."""
-        demo = app.config["DEMO_MODE"]
         return jsonify(
-            demo=demo,
-            registration="closed" if demo else app.config["REGISTRATION"],
-            contact=app.config["CONTACT_EMAIL"] or None,  # página de privacidad
+            demo=app.config["DEMO_MODE"],
+            registration=app.config["REGISTRATION"],
+            # Página de privacidad: a quién escribir y quién es responsable de los datos
+            contact=app.config["CONTACT_EMAIL"] or None,
+            owner=app.config["CONTACT_NAME"] or None,
         )
 
     @app.cli.command("limpiar-demos")
