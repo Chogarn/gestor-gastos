@@ -85,7 +85,7 @@ consola antes de que haya una versión publicada a medias.
 3. *Deploy*. Al terminar, abre `https://<proyecto>.vercel.app`: tiene que aparecer
    **"Probar la demo"**. Comprueba también `https://<proyecto>.vercel.app/api/health`.
 
-Cada push a `main` vuelve a publicar. Si una versión sale mal, *Deployments → Instant
+Cada merge a `main` vuelve a publicar (`main` está protegida: los cambios entran por PR con el CI en verde). Si una versión sale mal, *Deployments → Instant
 Rollback* vuelve a la anterior (frontend y backend juntos).
 
 ## Variantes
