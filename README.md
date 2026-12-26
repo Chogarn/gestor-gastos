@@ -11,6 +11,8 @@
 
 Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, el balance, en qué categorías se va el dinero, cómo vas contra tu presupuesto y cómo evolucionan tus finanzas. Pensada para usarse cómoda desde el celular.
 
+**[Ver la app en línea](https://gestor-gastos-pi.vercel.app)**: el botón "Probar la demo" entra sin registrarse, con seis meses de datos de ejemplo.
+
 > **Proyecto personal de estudio.** Lo hago para practicar y para mostrar cómo pienso y construyo un producto completo. Se puede usar de verdad, pero puede cambiar o dejar de estar disponible, y la versión pública no tiene copias de seguridad.
 
 <p align="center">
