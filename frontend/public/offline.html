@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sin conexión · Gestor de gastos</title>
+    <!-- Todo va dentro de este archivo: sin conexión no se puede pedir nada más (ver sw.js) -->
+    <script>
+      try {
+        var stored = localStorage.getItem("theme");
+        var dark = stored ? stored === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        if (dark) document.documentElement.classList.add("dark");
+      } catch (e) {}
+    </script>
+    <style>
+      :root { --page: #f4f4f5; --card: #fff; --text: #171717; --muted: #52525b; --border: #e4e4e7; }
+      .dark { --page: #09090b; --card: #111113; --text: #ededed; --muted: #a1a1aa; --border: #27272a; color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 1.5rem;
+        background: var(--page); color: var(--text); font-family: system-ui, Arial, sans-serif; line-height: 1.5; }
+      main { width: 100%; max-width: 24rem; padding: 2rem 1.5rem; text-align: center; background: var(--card);
+        border: 1px solid var(--border); border-radius: 0.75rem; }
+      .logo { display: inline-grid; place-items: center; width: 3rem; height: 3rem; border-radius: 0.75rem;
+        background: #059669; color: #fff; font-size: 1.5rem; font-weight: 600; }
+      h1 { margin: 1rem 0 0.5rem; font-size: 1.25rem; }
+      p { margin: 0 0 1.5rem; color: var(--muted); }
+      button { padding: 0.625rem 1.25rem; border: 0; border-radius: 0.5rem; background: #047857; color: #fff;
+        font: inherit; font-weight: 500; cursor: pointer; }
+      button:focus-visible { outline: 2px solid #10b981; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <span class="logo" aria-hidden="true">$</span>
+      <h1>Sin conexión</h1>
+      <p>Para ver y cargar tus gastos hace falta internet. Revisa tu conexión y vuelve a intentarlo.</p>
+      <button type="button" onclick="location.reload()">Reintentar</button>
+    </main>
+    <script>
+      // Al volver la conexión, abre sola la página que se había pedido
+      addEventListener("online", function () { location.reload(); });
+    </script>
+  </body>
+</html>
