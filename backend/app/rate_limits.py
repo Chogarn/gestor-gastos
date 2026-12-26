@@ -24,7 +24,7 @@ def _hashed(key):
     """Las claves llevan el email o la IP de quien intenta entrar: se guarda solo su huella."""
     secret = current_app.config["SECRET_KEY"]
     secret = secret if isinstance(secret, bytes) else secret.encode()
-    return hmac.new(secret, key.encode(), hashlib.sha256).hexdigest()
+    return hmac.new(secret, key.encode(errors="replace"), hashlib.sha256).hexdigest()
 
 
 class DatabaseStorage(Storage):

@@ -12,6 +12,7 @@ from decimal import ROUND_DOWN, Decimal
 
 from . import db
 from .models import Expense, InstallmentPlan, User
+from .quotas import remaining
 from .rates import movement_rate, to_base
 
 
@@ -55,10 +56,16 @@ def generate_for_plan(plan, today=None):
     current_month = (today or date.today()).replace(day=1)
     amounts = installment_amounts(plan.total_amount, plan.installments)
     user = db.session.get(User, plan.user_id)
+    room = None  # como en recurring.py
     for number in range(generated_count(plan) + 1, plan.installments + 1):
         day = installment_date(plan.first_date, number)
         if day.replace(day=1) > current_month:
             break
+        if room is None:
+            room = remaining(Expense, plan.user_id)
+        if room == 0:
+            break
+        room -= 1
         rate = movement_rate(day, plan.account, user)
         if rate is None:
             break

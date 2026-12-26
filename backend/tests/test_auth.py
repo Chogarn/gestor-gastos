@@ -2,7 +2,7 @@ import time
 from datetime import date
 
 import pytest
-from helpers import PASSWORD, cat, login, new_expense, new_income, register
+from helpers import PASSWORD, TEST_DB_URL, cat, login, new_expense, new_income, register
 from itsdangerous import TimestampSigner
 
 from app import create_app, db
@@ -237,7 +237,7 @@ def test_first_user_claims_pre_existing_data(app):
 def test_login_is_rate_limited_per_account():
     app = create_app(
         {
-            "SQLALCHEMY_DATABASE_URI": "sqlite://",
+            "SQLALCHEMY_DATABASE_URI": TEST_DB_URL,
             "TESTING": True,
             "SECRET_KEY": "clave-de-tests",
             "RATELIMIT_ENABLED": True,
@@ -259,7 +259,7 @@ def test_login_is_rate_limited_per_account():
 def test_forged_forwarded_for_does_not_bypass_rate_limit():
     app = create_app(
         {
-            "SQLALCHEMY_DATABASE_URI": "sqlite://",
+            "SQLALCHEMY_DATABASE_URI": TEST_DB_URL,
             "TESTING": True,
             "SECRET_KEY": "clave-de-tests",
             "RATELIMIT_ENABLED": True,

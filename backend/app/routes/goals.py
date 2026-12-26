@@ -8,6 +8,7 @@ from .. import db
 from ..accounts import account_balances, resolve_account
 from ..auth import current_user_id, get_owned_or_404, require_login
 from ..models import GoalContribution, SavingsGoal
+from ..quotas import check_quota
 from ..schemas import ValidationError, validate_contribution, validate_goal
 
 bp = Blueprint("goals", __name__)
@@ -82,6 +83,7 @@ def create_goal():
     fields = _validated_fields()
     if _name_taken(fields["name"]):
         return _name_conflict()
+    check_quota(SavingsGoal, current_user_id())
     goal = SavingsGoal(user_id=current_user_id(), **fields)
     db.session.add(goal)
     db.session.commit()
@@ -153,6 +155,7 @@ def add_contribution(goal_id):
     saved = _contribution_totals([goal.id])[goal.id]
     if saved + fields["amount"] < 0:
         raise ValidationError({"amount": "No puedes retirar más de lo ahorrado"})
+    check_quota(GoalContribution, current_user_id())
     db.session.add(GoalContribution(goal_id=goal.id, **fields))
     db.session.commit()
     return jsonify(_goal_response(goal)), 201

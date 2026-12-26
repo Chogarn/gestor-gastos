@@ -1,7 +1,8 @@
+import ipaddress
 import os
 from datetime import timedelta
 
-from flask import Flask, current_app, jsonify, request
+from flask import Flask, abort, current_app, jsonify, request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_migrate import Migrate
@@ -20,11 +21,23 @@ def client_ip():
     contador compartido (ver "Auth" en CLAUDE.md).
     """
     if current_app.config["ON_VERCEL"]:
-        return request.headers.get("X-Vercel-Forwarded-For") or get_remote_address()
+        ip = request.headers.get("X-Vercel-Forwarded-For") or get_remote_address()
+        try:
+            address = ipaddress.ip_address(ip)
+        except ValueError:
+            return ip
+        if address.version == 6:
+            # Una conexión IPv6 tiene millones de direcciones (un /64): cuentan como una
+            return str(ipaddress.ip_network((address, 64), strict=False))
+        return ip
     return get_remote_address()
 
 
 limiter = Limiter(key_func=client_ip)
+
+
+# Ningún formulario de la app se acerca a esto
+MAX_BODY_BYTES = 64 * 1024
 
 
 def database_url(raw):
@@ -77,8 +90,8 @@ def check_access_config(config, on_vercel):
     que se registra y nunca recibe el correo."""
     if config["REGISTRATION"] not in REGISTRATION_MODES:
         raise RuntimeError(f"REGISTRATION debe ser uno de: {', '.join(REGISTRATION_MODES)}")
-    if config["DEMO_MODE"]:
-        return  # sin registro ni correos
+    if config["DEMO_MODE"] and config["REGISTRATION"] == "closed":
+        return  # solo demo: sin cuentas ni correos
     if on_vercel and not config["APP_URL"]:
         raise RuntimeError("Falta APP_URL: la dirección pública, para los enlaces de los correos")
     # Cookie Secure = servida por HTTPS, o sea publicada
@@ -94,6 +107,8 @@ def create_app(config=None):
     secure_default = "true" if on_vercel else ""
     smtp_host = os.environ.get("SMTP_HOST", "").strip()
     smtp_user = os.environ.get("SMTP_USER", "").strip()
+    demo_mode = os.environ.get("DEMO_MODE", "").lower() == "true"
+    registration_default = "closed" if demo_mode else "invite" if on_vercel else "open"
     verification_default = "true" if on_vercel or smtp_host else "false"
     app.config.update(
         SQLALCHEMY_DATABASE_URI=db_url,
@@ -114,20 +129,19 @@ def create_app(config=None):
         # Si falla ese conteo se sigue en memoria: más flojo, pero la app sigue andando
         RATELIMIT_IN_MEMORY_FALLBACK_ENABLED=True,
         CONTACT_EMAIL=os.environ.get("CONTACT_EMAIL", "").strip(),
+        CONTACT_NAME=os.environ.get("CONTACT_NAME", "").strip(),
         # Pedir cotizaciones a las APIs públicas (app/rates.py); los tests lo apagan
         EXCHANGE_RATES_ONLINE=os.environ.get("EXCHANGE_RATES_ONLINE", "true").lower() != "false",
-        # Modo demo (app/demo.py): botón "Probar la demo" con usuarios temporales y registro
-        # cerrado. Para publicar la app como muestra, nunca en la instancia con datos reales.
-        DEMO_MODE=os.environ.get("DEMO_MODE", "").lower() == "true",
+        # Modo demo (app/demo.py): botón "Probar la demo" con usuarios temporales. Puede convivir
+        # con cuentas normales: el registro queda cerrado salvo que REGISTRATION diga otra cosa.
+        DEMO_MODE=demo_mode,
         # Horas que vive un usuario demo antes de borrarse
         DEMO_TTL_HOURS=int(os.environ.get("DEMO_TTL_HOURS", "24")),
         # Tope de usuarios demo vivos a la vez: frena que alguien llene el disco
         DEMO_MAX_USERS=int(os.environ.get("DEMO_MAX_USERS", "200")),
         # Quién puede crear una cuenta: "open", "invite" (solo INVITED_EMAILS) o "closed".
-        # En Vercel, si no se dice nada, solo con invitación.
-        REGISTRATION=(
-            os.environ.get("REGISTRATION") or ("invite" if on_vercel else "open")
-        ).strip().lower(),
+        # Si no se dice nada: cerrado en modo demo y solo con invitación en Vercel.
+        REGISTRATION=(os.environ.get("REGISTRATION") or registration_default).strip().lower(),
         INVITED_EMAILS=email_list(os.environ.get("INVITED_EMAILS", "")),
         # Pedir que se confirme el correo antes de entrar (app/verification.py)
         EMAIL_VERIFICATION=(
@@ -142,6 +156,7 @@ def create_app(config=None):
         MAIL_FROM=os.environ.get("MAIL_FROM") or smtp_user or "gestor@localhost",
         # En Vercel la función puede congelarse al responder y cortar un hilo a medias
         MAIL_ASYNC=not on_vercel,
+        MAX_CONTENT_LENGTH=MAX_BODY_BYTES,
     )
     if config:
         app.config.update(config)
@@ -168,8 +183,15 @@ def create_app(config=None):
     migrate.init_app(app, db)
     from . import rate_limits  # noqa: F401  registra el almacenamiento "database://"
 
+    @app.before_request
+    def reject_huge_bodies():
+        # Antes que el límite de intentos, que lee el cuerpo para saber de qué cuenta es
+        if (request.content_length or 0) > MAX_BODY_BYTES:
+            abort(413)
+
     limiter.init_app(app)
 
+    from .quotas import QuotaExceeded
     from .routes.accounts import bp as accounts_bp
     from .routes.auth import bp as auth_bp
     from .routes.categories import bp as categories_bp
@@ -204,11 +226,12 @@ def create_app(config=None):
     @app.get("/api/config")
     def public_config():
         """Lo que el frontend necesita saber antes de iniciar sesión (demo, registro y contacto)."""
-        demo = app.config["DEMO_MODE"]
         return jsonify(
-            demo=demo,
-            registration="closed" if demo else app.config["REGISTRATION"],
-            contact=app.config["CONTACT_EMAIL"] or None,  # página de privacidad
+            demo=app.config["DEMO_MODE"],
+            registration=app.config["REGISTRATION"],
+            # Página de privacidad: a quién escribir y quién es responsable de los datos
+            contact=app.config["CONTACT_EMAIL"] or None,
+            owner=app.config["CONTACT_NAME"] or None,
         )
 
     @app.cli.command("limpiar-demos")
@@ -243,6 +266,15 @@ def create_app(config=None):
     @app.errorhandler(404)
     def not_found(_err):
         return jsonify(errors={"not_found": "No encontrado"}), 404
+
+    @app.errorhandler(413)
+    def too_large(_err):
+        return jsonify(errors={"body": "El pedido es demasiado grande"}), 413
+
+    @app.errorhandler(QuotaExceeded)
+    def quota_exceeded(err):
+        db.session.rollback()
+        return jsonify(errors={"quota": str(err)}), 409
 
     @app.errorhandler(429)
     def too_many_requests(_err):

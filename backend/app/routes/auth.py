@@ -1,13 +1,14 @@
 import re
 import time
 
-from flask import Blueprint, current_app, g, jsonify, request, session
+from flask import Blueprint, current_app, g, jsonify, make_response, request, session
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .. import client_ip, db, limiter
 from ..auth import require_login, session_user, start_session
 from ..demo import create_demo_user, delete_expired_demos
+from ..devices import known_device, remember_device
 from ..models import User
 from ..schemas import ValidationError, password_error
 from ..user_data import delete_users
@@ -36,8 +37,11 @@ def handle_validation_error(err):
 
 
 def _credentials(data):
-    data = data or {}
-    email = str(data.get("email") or "").strip().lower()
+    if not isinstance(data, dict):
+        data = {}
+    # Sin caracteres que la base no acepta: harían fallar la consulta y el límite de intentos
+    email = str(data.get("email") or "").encode(errors="ignore").decode().replace("\0", "")
+    email = email.strip().lower()
     password = data.get("password")
     return email, password if isinstance(password, str) else ""
 
@@ -53,27 +57,58 @@ def _account_key():
     return f"cuenta:{email}" if email else client_ip()
 
 
-def _limit_mail(view):
-    """Límites de los endpoints que mandan correos, compartidos entre todos ellos: por
-    destinatario (que nadie le llene la casilla a otro), por IP donde se conoce (Vercel) y en
-    total (la cuota del proveedor).
-    Solo cuentan los pedidos aceptados: equivocarse en el formulario no gasta intentos."""
+def _login_key():
+    """Contador de intentos del login: cuenta + navegador si ya entró antes (app/devices.py);
+    si no, cuenta + IP donde se conoce. Así fallar a propósito con el email de otra persona no
+    le bloquea la entrada."""
+    email, _ = _credentials(request.get_json(silent=True))
+    if device := known_device(email):
+        return f"cuenta:{email}:dispositivo:{device}"
+    key = _account_key()
+    return f"{key}:ip:{client_ip()}" if current_app.config["ON_VERCEL"] else key
+
+
+def _is_known_device():
+    email, _ = _credentials(request.get_json(silent=True))
+    return known_device(email) is not None
+
+
+# Tope de correos entre todos, por tipo. Van aparte para que agotar los de registro no deje a
+# nadie sin recuperar su contraseña. Sumados quedan bajo los 500 por día que permite Gmail.
+MAIL_TOTALS = {"registro": "60 per hour;300 per day", "recuperar": "40 per hour;150 per day"}
+
+
+def _limit_mail(kind):
+    """Límites de los endpoints que mandan correos: por destinatario (que nadie le llene la
+    casilla a otro), por IP donde se conoce (Vercel) y en total (la cuota del proveedor).
+    Solo cuentan los pedidos aceptados: equivocarse en el formulario no gasta intentos. El
+    total, además, solo cuenta los correos que de verdad salieron: pedir muchos para emails sin
+    cuenta no lo agota. Pero al agotarse rechaza a todos, así no revela quién tiene cuenta."""
 
     def accepted(response):
         return response.status_code == 202
 
-    view = limiter.shared_limit(
-        "5 per hour", scope="correos-cuenta", key_func=_account_key, deduct_when=accepted
-    )(view)
-    view = limiter.shared_limit(
-        "20 per hour",
-        scope="correos-ip",
-        exempt_when=lambda: not current_app.config["ON_VERCEL"],
-        deduct_when=accepted,
-    )(view)
-    return limiter.shared_limit(
-        "100 per hour", scope="correos-total", key_func=lambda: "todos", deduct_when=accepted
-    )(view)
+    def decorate(view):
+        view = limiter.shared_limit(
+            "5 per hour;10 per day",
+            scope=f"correos-{kind}-cuenta",
+            key_func=_account_key,
+            deduct_when=accepted,
+        )(view)
+        view = limiter.shared_limit(
+            "10 per hour;30 per day",
+            scope=f"correos-{kind}-ip",
+            exempt_when=lambda: not current_app.config["ON_VERCEL"],
+            deduct_when=accepted,
+        )(view)
+        return limiter.shared_limit(
+            lambda: MAIL_TOTALS[kind],
+            scope=f"correos-{kind}-total",
+            key_func=lambda: "todos",
+            deduct_when=lambda _response: request.environ.get("gestor.mail_sent", False),
+        )(view)
+
+    return decorate
 
 
 # Cuando el correo se manda antes de responder (Vercel), todas las respuestas tardan al menos
@@ -81,8 +116,10 @@ def _limit_mail(view):
 MIN_SYNC_MAIL_SECONDS = 2.5
 
 
-def _accepted(started):
-    """La misma respuesta haya o no haya habido correo: no revela qué emails tienen cuenta."""
+def _accepted(started, sent=False):
+    """La misma respuesta haya o no haya habido correo: no revela qué emails tienen cuenta.
+    `sent` solo le avisa al límite total de correos (ver _limit_mail)."""
+    request.environ["gestor.mail_sent"] = sent
     config = current_app.config
     if config["SMTP_HOST"] and not config["MAIL_ASYNC"]:
         time.sleep(max(0, started + MIN_SYNC_MAIL_SECONDS - time.monotonic()))
@@ -91,20 +128,21 @@ def _accepted(started):
 
 @bp.post("/auth/register")
 @limiter.limit("20 per minute")  # contador compartido: solo frena inundaciones de altas
-@_limit_mail
+@_limit_mail("registro")
 def register():
     """Crea una cuenta. Con EMAIL_VERIFICATION no abre la sesión: manda el enlace para
     confirmar el correo y responde siempre lo mismo (202)."""
     started = time.monotonic()
     config = current_app.config
-    if config["DEMO_MODE"]:
-        # En la demo pública solo se entra con usuarios temporales: así nadie carga datos
-        # reales en un servidor de muestra
-        return jsonify(errors={"auth": "Esta es una demo: el registro está cerrado"}), 403
     if config["REGISTRATION"] == "closed":
         return jsonify(errors={"auth": "El registro está cerrado"}), 403
 
-    email, password = _credentials(request.get_json(silent=True))
+    data = request.get_json(silent=True)
+    if isinstance(data, dict) and data.get("referencia"):
+        # Campo trampa: está oculto en el formulario, solo lo completa un programa. Se responde
+        # como siempre para que no se note
+        return _accepted(started)
+    email, password = _credentials(data)
 
     errors = {}
     if not EMAIL_RE.match(email) or len(email) > 254:
@@ -129,7 +167,7 @@ def register():
             return jsonify(errors={"email": "Ya existe una cuenta con ese email"}), 409
         if user.email_verified:
             send_already_registered(user)
-            return _accepted(started)
+            return _accepted(started, sent=True)
         # Alta sin confirmar: vale la contraseña nueva y los enlaces anteriores dejan de servir
         user.password_hash = password_hash
     else:
@@ -148,21 +186,22 @@ def register():
 
     if verify:
         send_verification(user)
-        return _accepted(started)
+        return _accepted(started, sent=True)
     start_session(user)
     return jsonify(user.to_dict()), 201
 
 
 @bp.post("/auth/resend-verification")
 @limiter.limit("20 per minute")
-@_limit_mail
+@_limit_mail("registro")
 def resend_verification():
     started = time.monotonic()
     email, _ = _credentials(request.get_json(silent=True))
     user = User.query.filter_by(email=email).first()
-    if user is not None and not user.email_verified:
+    sent = user is not None and not user.email_verified
+    if sent:
         send_verification(user)
-    return _accepted(started)
+    return _accepted(started, sent)
 
 
 @bp.post("/auth/verify-email")
@@ -181,14 +220,15 @@ def verify_email():
 
 @bp.post("/auth/forgot-password")
 @limiter.limit("20 per minute")
-@_limit_mail
+@_limit_mail("recuperar")
 def forgot_password():
     started = time.monotonic()
     email, _ = _credentials(request.get_json(silent=True))
     user = User.query.filter_by(email=email).first()
-    if user is not None and not user.is_demo:
+    sent = user is not None and not user.is_demo
+    if sent:
         send_reset(user)
-    return _accepted(started)
+    return _accepted(started, sent)
 
 
 @bp.post("/auth/reset-password")
@@ -205,11 +245,16 @@ def reset_password():
     user.password_hash = generate_password_hash(password)
     activate(user)  # abrir el enlace también demuestra que el correo es suyo
     db.session.commit()
-    return "", 204
+    # Aunque alguien esté gastando los intentos de su cuenta, desde aquí puede entrar
+    return remember_device(make_response("", 204), user.email)
 
 
 @bp.post("/auth/demo")
-@limiter.limit("10 per minute")  # contador compartido (todos llegan por el proxy de Next)
+# Que una sola persona no ocupe todos los lugares (DEMO_MAX_USERS). En Docker no se conoce la
+# IP y es un contador compartido, así que ahí no se puede limitar por hora
+@limiter.limit(
+    lambda: "5 per minute;20 per hour" if current_app.config["ON_VERCEL"] else "10 per minute"
+)
 def demo():
     """Crea un usuario demo con datos de ejemplo y le abre la sesión (ver app/demo.py)."""
     config = current_app.config
@@ -230,8 +275,11 @@ def demo():
 
 
 @bp.post("/auth/login")
-@limiter.limit("10 per minute", key_func=_account_key)  # fuerza bruta contra una cuenta
-@limiter.limit("200 per minute")  # contador compartido: frena probar una clave en muchas cuentas
+@limiter.limit("10 per minute", key_func=_login_key)  # fuerza bruta contra una cuenta
+# ...repartida entre muchas IP (los navegadores conocidos no cuentan ni se frenan aquí)
+@limiter.limit("30 per minute", key_func=_account_key, exempt_when=_is_known_device)
+# Probar una clave en muchas cuentas. Por IP en Vercel; en Docker es un contador compartido
+@limiter.limit(lambda: "30 per minute" if current_app.config["ON_VERCEL"] else "200 per minute")
 def login():
     email, password = _credentials(request.get_json(silent=True))
     user = User.query.filter_by(email=email).first()
@@ -245,7 +293,7 @@ def login():
         activate(user)  # se registró cuando se pedía confirmar y ya no se pide
         db.session.commit()
     start_session(user)
-    return jsonify(user.to_dict())
+    return remember_device(jsonify(user.to_dict()), user.email)
 
 
 @bp.post("/auth/logout")

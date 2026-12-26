@@ -28,6 +28,8 @@ export type PublicConfig = {
   registration: "open" | "invite" | "closed";
   /** Correo de quien administra la instancia (página de privacidad) */
   contact: string | null;
+  /** Nombre del responsable de los datos (página de privacidad) */
+  owner: string | null;
 };
 
 export type Profile = User & {
@@ -408,11 +410,12 @@ function transactionsApi(path: "/expenses" | "/incomes") {
 export const api = {
   me: () => request<User>("/auth/me"),
   /** Con verificación de correo no abre la sesión: responde `verification_pending` (siempre
-   * igual, exista o no la cuenta). Ver `backend/app/verification.py`. */
-  register: (email: string, password: string) =>
+   * igual, exista o no la cuenta). Ver `backend/app/verification.py`.
+   * `referencia`: el campo trampa del formulario; una persona siempre lo manda vacío. */
+  register: (email: string, password: string, referencia: string) =>
     request<User | { verification_pending: true }>("/auth/register", {
       method: "POST",
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, referencia }),
     }),
   resendVerification: (email: string) =>
     request<unknown>("/auth/resend-verification", {

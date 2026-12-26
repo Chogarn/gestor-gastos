@@ -3,7 +3,7 @@
 import time
 
 import pytest
-from helpers import login
+from helpers import TEST_DB_URL, login
 
 from app import create_app, db, limiter
 from app.models import RateLimit
@@ -13,7 +13,7 @@ from app.rate_limits import DatabaseStorage
 def make_app():
     return create_app(
         {
-            "SQLALCHEMY_DATABASE_URI": "sqlite://",
+            "SQLALCHEMY_DATABASE_URI": TEST_DB_URL,
             "TESTING": True,
             "SECRET_KEY": "clave-de-tests",
             "RATELIMIT_ENABLED": True,

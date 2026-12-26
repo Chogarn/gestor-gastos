@@ -1,12 +1,12 @@
-# Demo pública en Vercel + Neon (gratis)
+# Versión pública en Vercel + Neon (gratis)
 
-Alternativa al servidor con Caddy ([README.md](README.md)) pensada para la **demo del CV**:
+Alternativa al servidor con Caddy ([README.md](README.md)) pensada para la **versión pública del proyecto**:
 Vercel corre el frontend y el backend, Neon pone la base Postgres, y ambos tienen plan
 gratuito. No hace falta alquilar un servidor ni comprar un dominio (Vercel da
 `<proyecto>.vercel.app` con HTTPS).
 
-> **Solo para la instancia de demostración**, con la base vacía y `DEMO_MODE=true`. Tus datos
-> reales siguen en tu PC con Docker; nunca apuntes esta instancia a esa base.
+> Una sola instancia con la demo y el registro abierto a la vez, y su propia base. Tus datos
+> siguen en tu PC con Docker; nunca apuntes esta instancia a esa base.
 
 ## Cómo está armado
 
@@ -34,7 +34,7 @@ Docker no usa nada de esto: `vercel.json` y `.vercelignore` le son indiferentes.
 
 ### 1. Base de datos en Neon
 
-1. Crea un proyecto **nuevo** en Neon (por ejemplo `gestor-gastos-demo`), región
+1. Crea un proyecto **nuevo** en Neon (por ejemplo `gestor-gastos`), región
    `aws-eu-central-1` (Fráncfort): la misma que `vercel.json` pide para las funciones (`fra1`).
    Si están lejos, cada consulta suma demora. La región de Neon no se puede cambiar después.
 2. Copia dos cadenas de conexión desde *Connect*:
@@ -75,26 +75,26 @@ consola antes de que haya una versión publicada a medias.
    | `DATABASE_URL` | la cadena **pooled** de Neon, con `gastos_app` y su clave en lugar del usuario que viene |
    | `SECRET_KEY` | una nueva: `python -c "import secrets; print(secrets.token_hex(32))"` |
    | `DEMO_MODE` | `true` |
+   | `REGISTRATION` | `open`: además de la demo, cualquiera puede crear una cuenta (sin esta variable, con `DEMO_MODE` el registro queda cerrado) |
+   | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | servidor de correo (puerto 587 o 465). Con el registro abierto, sin él no arranca |
+   | `CONTACT_EMAIL`, `CONTACT_NAME` | correo y nombre del responsable en `/privacy` (son públicos) |
+   | `APP_URL` | la dirección pública. Opcional si el proyecto expone `VERCEL_PROJECT_PRODUCTION_URL` |
    | `DEMO_TTL_HOURS` | `24` (opcional) |
-   | `DEMO_MAX_USERS` | `200` (opcional; el plan gratis de Neon tiene 0,5 GB) |
+   | `DEMO_MAX_USERS` | `200` (opcional; mira el límite de espacio de tu plan de Neon) |
 
 3. *Deploy*. Al terminar, abre `https://<proyecto>.vercel.app`: tiene que aparecer
    **"Probar la demo"**. Comprueba también `https://<proyecto>.vercel.app/api/health`.
 
-Cada push a `main` vuelve a publicar. Si una versión sale mal, *Deployments → Instant
+Cada merge a `main` vuelve a publicar (`main` está protegida: los cambios entran por PR con el CI en verde). Si una versión sale mal, *Deployments → Instant
 Rollback* vuelve a la anterior (frontend y backend juntos).
 
-## Instancia con usuarios reales
+## Variantes
 
-El mismo código sirve para una segunda instancia sin `DEMO_MODE`, con **otro** proyecto de Neon,
-otro de Vercel y otra `SECRET_KEY`. Variables además de `DATABASE_URL` y `SECRET_KEY`:
-
-| Variable | Valor |
-| --- | --- |
-| `INVITED_EMAILS` | quién puede registrarse, separados por comas (en Vercel el registro es por invitación por defecto; `REGISTRATION=open` lo abre) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | servidor de correo (puerto 587 o 465). Sin él no arranca |
-| `CONTACT_EMAIL` | el correo que se muestra en `/privacy` (es público; opcional) |
-| `APP_URL` | la dirección pública. Opcional si el proyecto expone `VERCEL_PROJECT_PRODUCTION_URL` |
+- **Solo demo**, sin cuentas: quita `REGISTRATION` y las variables de correo.
+- **Solo con invitación**: `REGISTRATION=invite` e `INVITED_EMAILS` (separados por comas).
+- **Cerrar el registro más adelante**: `REGISTRATION=closed` y volver a publicar. Con la demo
+  activa la portada también deja de mostrar "Iniciar sesión": quien ya tenga cuenta entra por
+  `/login`.
 
 ## Diferencias con Docker
 

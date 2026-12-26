@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type PublicConfig } from "./api";
 
-/** Repositorio del proyecto: el botón "Ver el código" de la portada en modo demo */
+/** Repositorio del proyecto: el botón "Ver el código" de la portada */
 export const REPO_URL = "https://github.com/Chogarn/gestor-gastos";
 
 // Una sola petición por carga de página, aunque varios componentes pregunten
@@ -12,7 +12,7 @@ let configPromise: Promise<PublicConfig> | null = null;
 function fetchConfig() {
   configPromise ??= api
     .config()
-    .catch((): PublicConfig => ({ demo: false, registration: "open", contact: null }));
+    .catch((): PublicConfig => ({ demo: false, registration: "open", contact: null, owner: null }));
   return configPromise;
 }
 

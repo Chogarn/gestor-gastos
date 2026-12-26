@@ -4,6 +4,7 @@ Los permisos en sí solo existen en Postgres: se prueban en un stack desechable.
 """
 
 import pytest
+from helpers import TEST_DB_URL
 
 from app.db_role import check_credentials
 
@@ -23,6 +24,7 @@ def test_credenciales_validas():
     check_credentials("gastos_app", "x" * 32)
 
 
+@pytest.mark.skipif(not TEST_DB_URL.startswith("sqlite"), reason="solo tiene sentido en SQLite")
 def test_el_comando_no_sirve_en_sqlite(app, monkeypatch):
     monkeypatch.setenv("APP_DB_USER", "gastos_app")
     monkeypatch.setenv("APP_DB_PASSWORD", "x" * 32)

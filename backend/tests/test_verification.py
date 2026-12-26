@@ -5,17 +5,18 @@ import smtplib
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
-from helpers import PASSWORD, login, register
+from helpers import PASSWORD, TEST_DB_URL, login, register
 from itsdangerous import TimestampSigner
 
 from app import create_app, db
 from app.mail import _deliver
 from app.models import Account, Category, Expense, User
+from app.routes.auth import MAIL_TOTALS
 from app.verification import RESET, VERIFY, make_token
 
 NEW_PASSWORD = "otra-clave-segura-2"
 BASE = {
-    "SQLALCHEMY_DATABASE_URI": "sqlite://",
+    "SQLALCHEMY_DATABASE_URI": TEST_DB_URL,
     "TESTING": True,
     "SECRET_KEY": "clave-de-tests",
     "RATELIMIT_ENABLED": False,
@@ -63,6 +64,10 @@ def verify(client, token):
 
 def forgot(client, email):
     return client.post("/api/auth/forgot-password", json={"email": email})
+
+
+def resend(client, email):
+    return client.post("/api/auth/resend-verification", json={"email": email})
 
 
 def reset(client, token, password=NEW_PASSWORD):
@@ -280,10 +285,40 @@ def test_limite_de_correos_por_destinatario(make_app):
     for _ in range(6):
         assert register(client, "ana@example.com", "corta").status_code == 400
     assert register(client, "ana@example.com").status_code == 202
-    # El límite es compartido entre los endpoints que mandan correos
-    statuses = [forgot(client, "ana@example.com").status_code for _ in range(5)]
+    # Registrarse y reenviar comparten el límite...
+    statuses = [resend(client, "ana@example.com").status_code for _ in range(5)]
     assert statuses == [202] * 4 + [429]
+    # ...pero recuperar la contraseña tiene el suyo
+    statuses = [forgot(client, "ana@example.com").status_code for _ in range(6)]
+    assert statuses == [202] * 5 + [429]
     assert forgot(client, "bea@example.com").status_code == 202
+
+
+def test_agotar_los_correos_de_registro_no_impide_recuperar(make_app, monkeypatch):
+    monkeypatch.setitem(MAIL_TOTALS, "registro", "3 per hour")
+    monkeypatch.setitem(MAIL_TOTALS, "recuperar", "2 per hour")
+    app = make_app(RATELIMIT_ENABLED=True)
+    client = app.test_client()
+    db.session.add(User(email="ana@example.com", password_hash="x", email_verified=True))
+    db.session.commit()
+    statuses = [register(client, f"u{i}@example.com").status_code for i in range(4)]
+    assert statuses == [202] * 3 + [429]
+    # Pedir para emails sin cuenta no manda nada ni gasta el cupo de todos
+    for i in range(5):
+        assert forgot(client, f"nadie{i}@example.com").status_code == 202
+    assert [forgot(client, "ana@example.com").status_code for _ in range(2)] == [202, 202]
+    assert len(outbox(app)) == 5
+    # Agotado, rechaza a todos por igual: no revela quién tiene cuenta
+    assert forgot(client, "ana@example.com").status_code == 429
+    assert forgot(client, "nadie@example.com").status_code == 429
+
+
+def test_campo_trampa_no_crea_cuenta_ni_manda_correo(vapp):
+    client = vapp.test_client()
+    body = {"email": "bot@example.com", "password": PASSWORD, "referencia": "http://spam"}
+    response = client.post("/api/auth/register", json=body)
+    assert (response.status_code, response.json) == (202, {"verification_pending": True})
+    assert User.query.count() == 0 and outbox(vapp) == []
 
 
 def test_si_se_deja_de_pedir_confirmacion_se_puede_entrar(vapp):

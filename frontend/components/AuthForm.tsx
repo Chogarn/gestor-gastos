@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
+import { STUDY_NOTICE } from "@/lib/copy";
 import { usePublicConfig } from "@/lib/demo";
 import { authButton, authInput as inputClass, authLink } from "./AuthCard";
 import CheckEmail from "./CheckEmail";
@@ -35,7 +36,8 @@ export default function AuthForm({ mode }: Props) {
   const [saving, setSaving] = useState(false);
   // Email al que le falta confirmar el correo: muestra "Revisa tu correo" en vez del formulario
   const [pendingEmail, setPendingEmail] = useState("");
-  const registration = usePublicConfig()?.registration;
+  const config = usePublicConfig();
+  const registration = config?.registration;
 
   // Si ya hay una sesión válida, ir directamente al panel
   useEffect(() => {
@@ -61,7 +63,7 @@ export default function AuthForm({ mode }: Props) {
     try {
       const result = await (mode === "login"
         ? api.login(email, password)
-        : api.register(email, password));
+        : api.register(email, password, String(data.get("referencia") ?? "")));
       if ("verification_pending" in result) {
         setPendingEmail(email);
         setSaving(false);
@@ -94,6 +96,9 @@ export default function AuthForm({ mode }: Props) {
           Gestor de gastos
         </Link>
         <p className="text-sm text-zinc-500">{copy.title}</p>
+        {mode === "register" && config?.demo && registration !== "closed" && (
+          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{STUDY_NOTICE}</p>
+        )}
         {mode === "register" && registration === "invite" && (
           <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
             Por ahora solo con invitación: usa el correo al que te invitaron.
@@ -146,6 +151,13 @@ export default function AuthForm({ mode }: Props) {
               className={inputClass}
             />
           </label>
+        )}
+
+        {mode === "register" && (
+          // Trampa para programas que completan todo: nadie la ve ni llega con el teclado
+          <div aria-hidden="true" className="absolute -left-[9999px]">
+            <input name="referencia" type="text" tabIndex={-1} autoComplete="off" />
+          </div>
         )}
 
         {error && (
