@@ -18,7 +18,7 @@ from app.models import (
     Transfer,
     User,
 )
-from helpers import login, new_expense, register
+from helpers import TEST_DB_URL, login, new_expense, register
 
 USER_TABLES = (
     Account,
@@ -160,7 +160,7 @@ def test_demo_con_registro_en_vercel_necesita_correo(monkeypatch):
 def test_en_vercel_una_ip_no_ocupa_todas_las_demos():
     app = create_app(
         {
-            "SQLALCHEMY_DATABASE_URI": "sqlite://",
+            "SQLALCHEMY_DATABASE_URI": TEST_DB_URL,
             "TESTING": True,
             "SECRET_KEY": "clave-de-tests",
             "RATELIMIT_ENABLED": True,

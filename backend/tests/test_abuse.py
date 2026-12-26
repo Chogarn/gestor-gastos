@@ -3,7 +3,7 @@
 from datetime import date, timedelta
 
 import pytest
-from helpers import PASSWORD, cat, login, new_expense, new_income, register
+from helpers import PASSWORD, TEST_DB_URL, cat, login, new_expense, new_income, register
 
 from app import client_ip, create_app, db, limiter, quotas
 from app.models import (
@@ -24,7 +24,7 @@ def limited():
     """App con los límites de intentos encendidos."""
     app = create_app(
         {
-            "SQLALCHEMY_DATABASE_URI": "sqlite://",
+            "SQLALCHEMY_DATABASE_URI": TEST_DB_URL,
             "TESTING": True,
             "SECRET_KEY": "clave-de-tests",
             "RATELIMIT_ENABLED": True,

@@ -12,12 +12,22 @@ Gestor de gastos: a multi-user personal finance app. Next.js (App Router) fronte
 
 Run everything with Docker (`docker compose up --build` from the repo root; needs `.env`, see `.env.example` — `SECRET_KEY` is required or the backend refuses to start).
 
-**Backend tests** (Postgres, in the container — this is the real test target):
+**Backend tests** use in-memory SQLite by default, also inside the container; set `TEST_DATABASE_URL` to run them on Postgres, as the CI does (every test wipes that database, so its name must end in `_test`):
 ```bash
 docker compose run --rm --no-deps backend pytest
 docker compose run --rm --no-deps backend pytest tests/test_history.py -k granularity
 ```
-Backend tests also run standalone against SQLite (faster local loop, same test files):
+On Postgres, with a disposable server (never the real `db`):
+```bash
+docker build -t gestorci-backend backend
+docker network create gestorci
+docker run -d --name gestorci-db --network gestorci -e POSTGRES_USER=gastos -e POSTGRES_PASSWORD=ci -e POSTGRES_DB=gastos_test postgres:16-alpine
+docker run --rm --network gestorci -e SECRET_KEY=x -e TEST_DATABASE_URL=postgresql+psycopg://gastos:ci@gestorci-db:5432/gastos_test gestorci-backend python -m pytest -q
+docker rm -f gestorci-db && docker network rm gestorci
+```
+Tests that build their own app must use `TEST_DB_URL` from `tests/helpers.py`, not a literal `sqlite://`.
+
+Without Docker (SQLite):
 ```bash
 cd backend
 python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # once
@@ -65,7 +75,7 @@ Rate limiting (Flask-Limiter, see `backend/app/routes/auth.py`) keys login attem
 
 ### Vercel + Neon (free hosting for the demo)
 
-`deploy/VERCEL.md` (Spanish, step by step) is the free alternative to the Caddy VPS, and what's **live since 2026-12-26 at https://gestor-gastos-pi.vercel.app** (Vercel project `gestor-gastos`, Hobby; Neon project `gestor-gastos`, Free, Frankfurt): demo + open registration, no backups. **A push to `main` publishes to production** (GitHub is connected to the Vercel project) without waiting for the CI, so run the tests first; if a commit needs a migration, run it on Neon before pushing. Root `vercel.json` uses **Vercel Services** (beta): one project, `/api/(.*)` → service `backend` (`root: backend`, `entrypoint: wsgi:app`, Python version from `backend/.python-version`), everything else → `frontend` (Next.js); routes already carry `/api`, so no prefix stripping. Same origin, so cookies work as with Docker. `VERCEL=1` (set by Vercel at build and runtime) switches: `next.config.ts` drops its `/api` rewrite and `output: "standalone"`; `create_app()` turns on `SESSION_COOKIE_SECURE` by default and refuses to start on SQLite. Always (not only on Vercel): `database_url()` rewrites `postgres://`/`postgresql://` to `postgresql+psycopg://` (Neon gives the former; psycopg2 isn't installed), and `engine_options()` adds `pool_pre_ping`/`pool_recycle` for Postgres plus `prepare_threshold: None` when the host has `-pooler.` (Neon's PgBouncer in transaction mode) — set with `setdefault` after the `config` override so tests keep SQLite options. Migrations are run by hand against Neon's **direct** URL through `docker compose -p gestordemo run --build --rm --no-deps -e DATABASE_URL=... backend flask db upgrade` (separate project so the real stack's image isn't rebuilt; the local venv has no psycopg). `.vercelignore` keeps `.env`, `backups/`, `PENDIENTES.md` out of CLI uploads. Tests in `tests/test_config.py`.
+`deploy/VERCEL.md` (Spanish, step by step) is the free alternative to the Caddy VPS, and what's **live since 2026-12-26 at https://gestor-gastos-pi.vercel.app** (Vercel project `gestor-gastos`, Hobby; Neon project `gestor-gastos`, Free, Frankfurt): demo + open registration, no backups. **A push to `main` publishes to production** (GitHub is connected to the Vercel project) without waiting for the CI, so `main` is protected: every change goes through a branch and a PR, and GitHub only lets it merge once the three CI jobs pass (no approval needed; admins included). If a change needs a migration, run it on Neon before merging. Root `vercel.json` uses **Vercel Services** (beta): one project, `/api/(.*)` → service `backend` (`root: backend`, `entrypoint: wsgi:app`, Python version from `backend/.python-version`), everything else → `frontend` (Next.js); routes already carry `/api`, so no prefix stripping. Same origin, so cookies work as with Docker. `VERCEL=1` (set by Vercel at build and runtime) switches: `next.config.ts` drops its `/api` rewrite and `output: "standalone"`; `create_app()` turns on `SESSION_COOKIE_SECURE` by default and refuses to start on SQLite. Always (not only on Vercel): `database_url()` rewrites `postgres://`/`postgresql://` to `postgresql+psycopg://` (Neon gives the former; psycopg2 isn't installed), and `engine_options()` adds `pool_pre_ping`/`pool_recycle` for Postgres plus `prepare_threshold: None` when the host has `-pooler.` (Neon's PgBouncer in transaction mode) — set with `setdefault` after the `config` override so tests keep SQLite options. Migrations are run by hand against Neon's **direct** URL through `docker compose -p gestordemo run --build --rm --no-deps -e DATABASE_URL=... backend flask db upgrade` (separate project so the real stack's image isn't rebuilt; the local venv has no psycopg). `.vercelignore` keeps `.env`, `backups/`, `PENDIENTES.md` out of CLI uploads. Tests in `tests/test_config.py`.
 
 ### Backups
 

@@ -51,7 +51,7 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
 | --- | --- |
 | Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
 | Backend | Python 3.12, Flask 3, SQLAlchemy, Alembic (Flask-Migrate), Flask-Limiter, Gunicorn |
-| Base de datos | PostgreSQL 16 (SQLite en los tests) |
+| Base de datos | PostgreSQL 16 (los tests corren en SQLite y en PostgreSQL) |
 | Infraestructura | Docker Compose, Caddy (HTTPS automático con Let's Encrypt) para producción |
 | Calidad | Pytest (más de 400 tests), ESLint, `tsc`, GitHub Actions, Dependabot, `pip-audit` / `npm audit` |
 
@@ -94,7 +94,7 @@ Abre http://localhost:3000 y pulsa **Crear cuenta**.
 ### Tests y verificaciones
 
 ```bash
-docker compose run --rm --no-deps backend pytest   # backend contra PostgreSQL
+docker compose run --rm --no-deps backend pytest   # backend con SQLite; el CI los corre también en PostgreSQL
 cd frontend && npm run lint && npx tsc --noEmit    # frontend
 ```
 

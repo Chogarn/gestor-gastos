@@ -5,7 +5,7 @@ import smtplib
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
-from helpers import PASSWORD, login, register
+from helpers import PASSWORD, TEST_DB_URL, login, register
 from itsdangerous import TimestampSigner
 
 from app import create_app, db
@@ -16,7 +16,7 @@ from app.verification import RESET, VERIFY, make_token
 
 NEW_PASSWORD = "otra-clave-segura-2"
 BASE = {
-    "SQLALCHEMY_DATABASE_URI": "sqlite://",
+    "SQLALCHEMY_DATABASE_URI": TEST_DB_URL,
     "TESTING": True,
     "SECRET_KEY": "clave-de-tests",
     "RATELIMIT_ENABLED": False,
