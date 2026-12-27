@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { REPO_URL, usePublicConfig } from "@/lib/demo";
+import { usePublicConfig } from "@/lib/demo";
 
 const buttonBase = "whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium sm:px-4";
 
@@ -42,16 +42,6 @@ export default function LandingNav() {
           >
             Ir a mi panel
           </Link>
-        )}
-        {loggedIn === false && demoOnly && (
-          <a
-            href={REPO_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`${buttonBase} hover:bg-zinc-100 dark:hover:bg-zinc-900`}
-          >
-            Ver el código
-          </a>
         )}
         {loggedIn === false && config && !demoOnly && (
           <>

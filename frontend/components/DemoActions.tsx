@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ApiError, api } from "@/lib/api";
-import { REPO_URL, useDemoMode } from "@/lib/demo";
-import { CodeIcon, PlayIcon } from "./icons";
+import { usePublicConfig } from "@/lib/demo";
+import { PlayIcon } from "./icons";
 
 type Variant = "hero" | "banner";
 
@@ -13,17 +13,17 @@ type Variant = "hero" | "banner";
 const styles: Record<Variant, { primary: string; secondary: string; note: string; row: string }> = {
   hero: {
     primary:
-      "inline-flex items-center gap-2 rounded-md bg-emerald-600 px-6 py-3 text-base font-medium text-white hover:bg-emerald-700 disabled:opacity-70",
+      "inline-flex items-center gap-2 rounded-md bg-emerald-600 px-4 py-3 sm:px-6 text-base font-medium text-white hover:bg-emerald-700 disabled:opacity-70",
     secondary:
-      "inline-flex items-center gap-2 rounded-md border border-zinc-300 px-6 py-3 text-base font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900",
+      "inline-flex items-center gap-2 rounded-md border border-zinc-300 px-4 py-3 sm:px-6 text-base font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900",
     note: "text-sm text-zinc-500",
     row: "",
   },
   banner: {
     primary:
-      "inline-flex items-center gap-2 rounded-md bg-white px-6 py-3 text-base font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-70",
+      "inline-flex items-center gap-2 rounded-md bg-white px-4 py-3 sm:px-6 text-base font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-70",
     secondary:
-      "inline-flex items-center gap-2 rounded-md border border-white/60 px-6 py-3 text-base font-medium hover:bg-emerald-700",
+      "inline-flex items-center gap-2 rounded-md border border-white/60 px-4 py-3 sm:px-6 text-base font-medium hover:bg-emerald-700",
     note: "text-sm text-emerald-50",
     row: "justify-center",
   },
@@ -63,9 +63,8 @@ export function DemoButton({ className }: { className: string }) {
 }
 
 /**
- * Botones principales de la portada. En modo demo (ver `lib/demo.ts`): "Probar la demo" y
- * "Ver el código", porque la demo está para mostrar el proyecto; si además el registro está
- * abierto, crear cuenta e iniciar sesión quedan en la barra de arriba (`LandingNav`).
+ * Botones principales de la portada. En modo demo (ver `lib/demo.ts`): "Probar la demo" y, si
+ * el registro no está cerrado, crear cuenta (iniciar sesión queda arriba, en `LandingNav`).
  * Sin modo demo, los botones son crear cuenta e iniciar sesión.
  */
 export default function DemoActions({
@@ -77,13 +76,13 @@ export default function DemoActions({
   signupLabel: string;
   loginLabel: string;
 }) {
-  const demo = useDemoMode();
+  const config = usePublicConfig();
   const s = styles[variant];
 
   // Mientras se pregunta, un hueco del mismo alto: sin botones equivocados por un instante
-  if (demo === undefined) return <div aria-hidden="true" className="h-12" />;
+  if (!config) return <div aria-hidden="true" className="h-12" />;
 
-  if (!demo) {
+  if (!config.demo) {
     return (
       <div className={`flex flex-wrap gap-3 ${s.row}`}>
         <Link href="/register" className={s.primary}>
@@ -100,13 +99,14 @@ export default function DemoActions({
     <div className="flex flex-col gap-3">
       <div className={`flex flex-wrap gap-3 ${s.row}`}>
         <DemoButton className={s.primary} />
-        <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className={s.secondary}>
-          <CodeIcon />
-          Ver el código
-        </a>
+        {config.registration !== "closed" && (
+          <Link href="/register" className={s.secondary}>
+            {signupLabel}
+          </Link>
+        )}
       </div>
       <p className={s.note}>
-        Entras sin registrarte, con 6 meses de datos de ejemplo que se borran en 24 h.
+        La demo se abre sin registrarte, con 6 meses de datos de ejemplo que se borran en 24 h.
       </p>
     </div>
   );
