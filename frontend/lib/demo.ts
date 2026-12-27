@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type PublicConfig } from "./api";
 
-/** Repositorio del proyecto: el botón "Ver el código" de la portada */
+/** Repositorio del proyecto: contacto de la página de privacidad cuando no hay correo */
 export const REPO_URL = "https://github.com/Chogarn/gestor-gastos";
 
 // Una sola petición por carga de página, aunque varios componentes pregunten
@@ -29,9 +29,4 @@ export function usePublicConfig() {
     };
   }, []);
   return config;
-}
-
-/** `true` si el servidor está en modo demo; `undefined` mientras se pregunta. */
-export function useDemoMode() {
-  return usePublicConfig()?.demo;
 }

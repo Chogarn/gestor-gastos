@@ -195,16 +195,6 @@ export function PlayIcon() {
   );
 }
 
-/** Código fuente: "Ver el código" (no es el logo de GitHub, para no usar marcas ajenas) */
-export function CodeIcon() {
-  return (
-    <svg {...common}>
-      <polyline points="16 18 22 12 16 6" />
-      <polyline points="8 6 2 12 8 18" />
-    </svg>
-  );
-}
-
 /** Información: la franja del modo demo */
 export function InfoIcon() {
   return (

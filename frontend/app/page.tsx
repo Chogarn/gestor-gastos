@@ -1,49 +1,75 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import DemoActions from "@/components/DemoActions";
-import InstallLink from "@/components/InstallLink";
+import InstallLink, { InstallSection } from "@/components/InstallLink";
 import LandingNav from "@/components/LandingNav";
-import { STUDY_NOTICE } from "@/lib/copy";
-import { REPO_URL } from "@/lib/demo";
+import {
+  CardIcon,
+  ChartIcon,
+  DollarIcon,
+  FlagIcon,
+  LockIcon,
+  RepeatIcon,
+  TargetIcon,
+  TrendIcon,
+  WalletIcon,
+} from "@/components/icons";
 
 export const metadata: Metadata = {
   title: "Gestor de gastos · Controla tus ingresos y gastos",
   description:
-    "Registra tus ingresos y gastos, organízalos por categorías y mira cada mes cuánto te queda.",
+    "Anota tus ingresos y gastos, ponles un presupuesto y mira cada mes cuánto te queda. Con cuotas, gastos fijos, metas de ahorro y varias monedas.",
 };
 
-const FEATURES = [
+/** Para qué sirve: las preguntas que responde la app. */
+const USES = [
   {
-    title: "Ingresos y gastos en un solo lugar",
-    text: "Anota cada movimiento en segundos y edítalo o bórralo cuando quieras. Sin hojas de cálculo.",
+    Icon: ChartIcon,
+    title: "Saber en qué gastas",
+    text: "Cada gasto va a una categoría, y un gráfico te muestra cuánto se llevó cada una y si gastaste más o menos que el mes anterior.",
   },
   {
-    title: "Categorías a tu medida",
-    text: "Empiezas con categorías listas (Comida, Transporte, Salario…) y creas las tuyas, por separado para gastos e ingresos.",
+    Icon: TrendIcon,
+    title: "Saber si llegas a fin de mes",
+    text: "Ves cuánto entró, cuánto salió y cuánto te queda, con una estimación de cómo vas a terminar el mes según tu ritmo de gasto.",
   },
   {
-    title: "Balance y evolución mensual",
-    text: "Mira cuánto entra, cuánto sale y cuánto te queda cada mes, y compara los últimos 6 o 12 meses de un vistazo.",
-  },
-  {
-    title: "Tus datos son solo tuyos",
-    text: "Cada cuenta ve únicamente su información. Las contraseñas se guardan cifradas con hash, nunca en texto plano.",
+    Icon: TargetIcon,
+    title: "No pasarte del presupuesto",
+    text: "Pon un tope mensual a Comida, Ocio o lo que quieras: la app te avisa al llegar al 80% y cuando lo alcanzas.",
   },
 ];
 
-/** Criterios con los que está hecha: lo que mira quien evalúa el proyecto. */
-const CRITERIA = [
+const FEATURES = [
   {
-    title: "Seguridad desde el diseño",
-    text: "Cerrar sesión o cambiar la contraseña invalida la cookie en todos los dispositivos, y nadie puede averiguar qué correos tienen cuenta.",
+    Icon: RepeatIcon,
+    title: "Gastos e ingresos fijos",
+    text: "Alquiler, suscripciones o sueldo: los cargas una vez y se anotan solos. También ves los pagos de los próximos 30 días.",
   },
   {
-    title: "Solo las piezas necesarias",
-    text: "Los límites de intentos se cuentan en PostgreSQL y los recurrentes se generan al entrar: sin otro servicio que pagar, vigilar o que pueda fallar.",
+    Icon: CardIcon,
+    title: "Compras en cuotas",
+    text: "Pon el total y la cantidad de cuotas: cada una aparece en su mes, y siempre sabes cuánto te falta pagar.",
   },
   {
-    title: "Probada, también contra abusos",
-    text: "Más de 400 pruebas automáticas, con casos como intentos de acceso en masa, topes de datos y accesos a cuentas ajenas.",
+    Icon: WalletIcon,
+    title: "Todas tus cuentas",
+    text: "Efectivo, banco, tarjeta y billeteras, cada una con su saldo. Pasar dinero de una a otra no cuenta como gasto.",
+  },
+  {
+    Icon: DollarIcon,
+    title: "Euros, dólares y pesos",
+    text: "Cada cuenta puede tener su moneda. Los movimientos se convierten a la tuya con la cotización de su fecha.",
+  },
+  {
+    Icon: FlagIcon,
+    title: "Metas de ahorro",
+    text: "Unas vacaciones, un fondo de emergencia: ves cuánto llevas y cuánto apartar por mes para llegar a tiempo.",
+  },
+  {
+    Icon: LockIcon,
+    title: "Tus datos son tuyos",
+    text: "Nadie más ve tus movimientos desde su cuenta. Puedes pasarlos a Excel, descargar todo o eliminar tu cuenta cuando quieras.",
   },
 ];
 
@@ -52,6 +78,26 @@ const STEPS = [
   { title: "Registra tus movimientos", text: "Ingresos y gastos, con su categoría y su fecha." },
   { title: "Revisa tu balance", text: "El panel te muestra el resumen del mes y cómo evolucionas." },
 ];
+
+function InfoCard({
+  Icon,
+  title,
+  text,
+}: {
+  Icon: () => React.JSX.Element;
+  title: string;
+  text: string;
+}) {
+  return (
+    <li className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+      <span className="mb-3 flex size-10 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+        <Icon />
+      </span>
+      <h3 className="font-medium">{title}</h3>
+      <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{text}</p>
+    </li>
+  );
+}
 
 /** Vista previa ilustrativa del panel (datos de ejemplo, no reales). */
 function PreviewCard() {
@@ -103,62 +149,44 @@ export default function LandingPage() {
       <main className="flex-1">
         <section className="mx-auto grid w-full max-w-5xl items-center gap-12 px-6 pt-8 pb-16 md:grid-cols-2 md:pt-16">
           <div>
-            <p className="mb-4 inline-block rounded-full bg-emerald-100 px-3 py-1 text-sm font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-              Proyecto personal de estudio
-            </p>
             <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
               Ten claro en qué se va <span className="text-emerald-600">tu dinero</span>
             </h1>
             <p className="mt-5 text-lg text-zinc-600 dark:text-zinc-400">
-              Registra tus ingresos y gastos, organízalos por categorías y descubre cada mes cuánto te
-              queda. Hecha con Next.js, Flask y PostgreSQL.
+              Anota lo que gastas y lo que ganas, y mira en el momento cuánto te queda este mes, qué
+              pagos se vienen y cómo vas con tus presupuestos.
             </p>
             <div className="mt-8">
               <DemoActions variant="hero" signupLabel="Crear cuenta" loginLabel="Iniciar sesión" />
             </div>
-            <InstallLink />
-            <p className="mt-3 text-sm text-zinc-500">{STUDY_NOTICE}</p>
+            <div className="mt-4">
+              <InstallLink />
+            </div>
           </div>
           <div className="flex justify-center md:justify-end">
             <PreviewCard />
           </div>
         </section>
 
-        <section aria-labelledby="criterios" className="mx-auto w-full max-w-5xl px-6 pb-16">
-          <h2 id="criterios" className="text-2xl font-semibold">
-            Cómo está pensada
+        <section aria-labelledby="para-que" className="mx-auto w-full max-w-5xl px-6 pb-16">
+          <h2 id="para-que" className="text-2xl font-semibold">
+            Para qué te sirve
           </h2>
           <ul className="mt-8 grid gap-6 md:grid-cols-3">
-            {CRITERIA.map((c) => (
-              <li key={c.title} className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
-                <h3 className="font-medium">{c.title}</h3>
-                <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{c.text}</p>
-              </li>
+            {USES.map((item) => (
+              <InfoCard key={item.title} {...item} />
             ))}
           </ul>
-          <p className="mt-6 text-sm">
-            <a
-              href={`${REPO_URL}#criterios-y-decisiones`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-            >
-              Leer las decisiones técnicas en GitHub →
-            </a>
-          </p>
         </section>
 
         <section aria-labelledby="funciones" className="border-y border-zinc-200 dark:border-zinc-800">
           <div className="mx-auto w-full max-w-5xl px-6 py-16">
             <h2 id="funciones" className="text-2xl font-semibold">
-              Todo lo que necesitas para llevar tus cuentas
+              Qué puedes llevar en la app
             </h2>
-            <ul className="mt-8 grid gap-6 sm:grid-cols-2">
-              {FEATURES.map((f) => (
-                <li key={f.title} className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
-                  <h3 className="font-medium">{f.title}</h3>
-                  <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{f.text}</p>
-                </li>
+            <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {FEATURES.map((item) => (
+                <InfoCard key={item.title} {...item} />
               ))}
             </ul>
           </div>
@@ -186,6 +214,8 @@ export default function LandingPage() {
           </ol>
         </section>
 
+        <InstallSection />
+
         <section className="mx-auto w-full max-w-5xl px-6 pb-20">
           <div className="rounded-2xl bg-emerald-600 px-6 py-12 text-center text-white">
             <h2 className="text-2xl font-semibold">¿Listo para ordenar tus finanzas?</h2>
@@ -196,7 +226,11 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-t border-zinc-200 py-6 text-center text-sm text-zinc-500 dark:border-zinc-800">
+      <footer className="border-t border-zinc-200 px-6 py-6 text-center text-sm text-zinc-500 dark:border-zinc-800">
+        <p className="mb-2">
+          Es gratis, pero puede dejar de estar disponible y no hay copias de seguridad: descarga tus
+          datos desde tu perfil cada tanto.
+        </p>
         Gestor de gastos ·{" "}
         <Link href="/privacy" className="underline underline-offset-2">
           Privacidad
