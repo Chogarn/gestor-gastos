@@ -38,6 +38,8 @@ limiter = Limiter(key_func=client_ip)
 
 # Ningún formulario de la app se acerca a esto
 MAX_BODY_BYTES = 64 * 1024
+# Salvo importar un resumen: el archivo (hasta 1 MB, app/statements.py) y la lista ya revisada
+MAX_IMPORT_BODY_BYTES = 1024 * 1024 + 64 * 1024
 
 
 def database_url(raw):
@@ -186,7 +188,10 @@ def create_app(config=None):
     @app.before_request
     def reject_huge_bodies():
         # Antes que el límite de intentos, que lee el cuerpo para saber de qué cuenta es
-        if (request.content_length or 0) > MAX_BODY_BYTES:
+        limit = MAX_BODY_BYTES
+        if request.blueprint == "imports":
+            limit = request.max_content_length = MAX_IMPORT_BODY_BYTES
+        if (request.content_length or 0) > limit:
             abort(413)
 
     limiter.init_app(app)
@@ -197,6 +202,7 @@ def create_app(config=None):
     from .routes.categories import bp as categories_bp
     from .routes.expenses import bp as expenses_bp
     from .routes.goals import bp as goals_bp
+    from .routes.imports import bp as imports_bp
     from .routes.incomes import bp as incomes_bp
     from .routes.installments import bp as installments_bp
     from .routes.profile import bp as profile_bp
@@ -210,6 +216,7 @@ def create_app(config=None):
         categories_bp,
         expenses_bp,
         goals_bp,
+        imports_bp,
         incomes_bp,
         installments_bp,
         profile_bp,

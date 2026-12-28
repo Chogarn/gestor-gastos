@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useId, useState } from "react";
 import { Account, Category, Transaction } from "@/lib/api";
 import { formatMonth } from "@/lib/dates";
@@ -120,6 +121,13 @@ export default function TransactionList({
         >
           {exporting ? "Exportando…" : "Exportar CSV"}
         </button>
+        <Link
+          href="/import"
+          title="Carga de una vez los movimientos del resumen de tu banco"
+          className={`${fieldClass} font-medium hover:bg-zinc-50 dark:hover:bg-zinc-900`}
+        >
+          Importar
+        </Link>
       </div>
 
       {panelOpen && (

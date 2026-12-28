@@ -32,7 +32,7 @@ Aplicación web multiusuario para registrar ingresos y gastos y ver, mes a mes, 
 ## Funcionalidades
 
 - **Cuentas de usuario** con registro (abierto, por invitación o cerrado), confirmación del correo y recuperación de la contraseña; cada persona solo ve sus propios datos.
-- **Gastos e ingresos** con categorías propias (separadas para gastos e ingresos, con su emoji, se pueden renombrar), búsqueda por texto y filtros por mes, categoría, rango de fechas y monto, edición y borrado con "Deshacer", y exportación a CSV para Excel de lo que muestra la lista. En el gráfico por categoría, tocar una categoría abre la lista de sus movimientos.
+- **Gastos e ingresos** con categorías propias (separadas para gastos e ingresos, con su emoji, se pueden renombrar), búsqueda por texto y filtros por mes, categoría, rango de fechas y monto, edición y borrado con "Deshacer", y exportación a CSV para Excel de lo que muestra la lista. En el gráfico por categoría, tocar una categoría abre la lista de sus movimientos. También se puede importar el resumen del banco (CSV o Excel): detecta repetidos y pagos entre cuentas, sugiere categorías y deja revisar todo antes de guardar.
 - **Resumen mensual**: balance con comparación contra el mes anterior (en los totales y en cada categoría), proyección a fin de mes, próximos vencimientos de los siguientes 30 días (recurrentes y cuotas), totales y desglose por categoría con gráfico circular.
 - **Evolución** de ingresos y gastos por día, semana, mes o año, con el detalle de cada punto al pasar el mouse; al pulsar un punto del gráfico se filtra ese mes.
 - **Presupuestos por categoría** (en Cuentas, junto a las metas de ahorro, con su propio selector de mes) con barra de progreso que pasa de verde a ámbar (80 %) y a rojo al llegar al tope, y **alertas**: el Balance lista las categorías que ya usaron el 80 % o más, y al guardar un gasto que cruza el 80 % o el 100 % aparece un aviso ("Te pasaste del presupuesto de Ocio por 11,82 US$").
@@ -179,7 +179,7 @@ Variables del archivo `.env` (ver `.env.example`):
 - Con Docker, el límite de intentos de acceso es por cuenta, no por IP: el proxy de Next.js no reenvía la IP real del visitante (en Vercel sí se conoce).
 - No hay verificación en dos pasos.
 - Quien administra el servidor puede leer los movimientos: no están cifrados en la base.
-- Ideas pendientes: importar extractos bancarios en CSV, gastos compartidos y app instalable (PWA).
+- Ideas pendientes: importar resúmenes bancarios en PDF y gastos compartidos.
 
 ## Licencia
 

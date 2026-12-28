@@ -51,9 +51,16 @@ def suggest_category(model, kind, description):
     if not typed:
         return None
 
+    return best_category(
+        typed, [(normalize(desc), cid) for desc, cid in category_history(model, kind)]
+    )
+
+
+def category_history(model, kind):
+    """[(descripción, category_id)] de los últimos movimientos del usuario actual."""
     # El join con Category (del mismo usuario y tipo) es por si quedara alguna fila
     # inconsistente: nunca se sugiere una categoría ajena o del otro tipo
-    rows = (
+    return (
         model.query.join(Category, model.category_id == Category.id)
         .filter(
             model.user_id == current_user_id(),
@@ -65,9 +72,12 @@ def suggest_category(model, kind, description):
         .limit(HISTORY_LIMIT)
         .all()
     )
-    history = [(normalize(desc), category_id) for desc, category_id in rows]
 
-    for level in (1, 2, 3):
+
+def best_category(typed, history, levels=(1, 2, 3)):
+    """La categoría de `history` ([(descripción normalizada, id)], lo más nuevo primero) que
+    mejor va con `typed`, o None. También la usa la importación (app/importing.py)."""
+    for level in levels:
         counts = Counter()
         recency = {}  # posición de la fila más reciente de cada categoría (menor = más nueva)
         for position, (desc, category_id) in enumerate(history):

@@ -274,6 +274,49 @@ export type GoalContribution = {
 
 export type GoalContributionInput = Omit<GoalContribution, "id" | "goal_id">;
 
+/** Qué columna del archivo es cada cosa (posición desde 0) */
+export type ImportColumns = Partial<
+  Record<"date" | "description" | "amount" | "debit" | "credit", number>
+>;
+
+/** Un movimiento leído de un resumen, todavía sin guardar (ver `backend/app/importing.py`) */
+export type ImportRow = {
+  date: string;
+  description: string;
+  /** Siempre positivo: el sentido lo da `kind` */
+  amount: string;
+  kind: Kind;
+  /** Mismo comercio = misma clave; `merchant` es el nombre para mostrar */
+  merchant_key: string;
+  merchant: string;
+  /** Sugerida, o `null` */
+  category_id: number | null;
+  /** Movimiento ya cargado que parece el mismo; `generated` = de una recurrente o una cuota */
+  duplicate: { description: string; date: string; source: "manual" | "generated" | "transfer" } | null;
+  /** Parece un pago entre cuentas propias; `other_account_id`, cuál sería la otra */
+  transfer: boolean;
+  other_account_id: number | null;
+};
+
+export type ImportPreview = {
+  /** Primeras filas del archivo, para elegir las columnas a mano */
+  sample: string[][];
+  /** `null` si no se reconocieron: hay que preguntarlas (y `rows` también es `null`) */
+  columns: ImportColumns | null;
+  /** Qué son los importes positivos; `null` si hay columnas separadas y no hay duda */
+  positive: Kind | null;
+  /** Filas con fecha pero sin un importe que se entienda */
+  skipped: number;
+  rows: ImportRow[] | null;
+};
+
+/** Con `category_id` es un gasto o ingreso; con `other_account_id`, una transferencia */
+export type ImportItem = Pick<ImportRow, "date" | "description" | "amount" | "kind"> &
+  ({ category_id: number } | { other_account_id: number });
+
+/** Ids de lo que se creó: es también lo que hay que mandar para deshacer */
+export type ImportResult = { expense: number[]; income: number[]; transfer: number[] };
+
 export type CategoryTotal = {
   category_id: number;
   category: string;
@@ -317,7 +360,11 @@ export const isUnauthorized = (err: unknown) => err instanceof ApiError && err.s
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
+    // Un formulario con archivo lleva su propio Content-Type, que pone el navegador
+    headers:
+      init?.body instanceof FormData
+        ? init.headers
+        : { "Content-Type": "application/json", ...init?.headers },
   });
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => ({}));
@@ -519,6 +566,33 @@ export const api = {
     update: (id: number, data: TransferInput) =>
       request<Transfer>(`/transfers/${id}`, { method: "PUT", body: JSON.stringify(data) }),
     remove: (id: number) => request<void>(`/transfers/${id}`, { method: "DELETE" }),
+  },
+
+  imports: {
+    /** Lee el archivo y propone qué hacer con cada movimiento; no guarda nada */
+    preview: (
+      file: File,
+      accountId: number,
+      choices: { columns?: ImportColumns; positive?: Kind } = {},
+    ) => {
+      const form = new FormData();
+      form.set("file", file);
+      form.set("account_id", String(accountId));
+      if (choices.columns) form.set("columns", JSON.stringify(choices.columns));
+      if (choices.positive) form.set("positive", choices.positive);
+      return request<ImportPreview>("/import/preview", { method: "POST", body: form });
+    },
+    /** Guarda todos o ninguno */
+    save: (accountId: number, rows: ImportItem[]) =>
+      request<ImportResult>("/import", {
+        method: "POST",
+        body: JSON.stringify({ account_id: accountId, rows }),
+      }),
+    undo: (created: ImportResult) =>
+      request<{ deleted: number }>("/import/undo", {
+        method: "POST",
+        body: JSON.stringify(created),
+      }),
   },
 
   goals: {
