@@ -6,7 +6,7 @@ import { authLink } from "@/components/AuthCard";
 export const metadata: Metadata = { title: "Privacidad · Gestor de gastos" };
 
 // Si cambia lo que se guarda o a quién se le manda algo, actualizar este texto y la fecha
-const UPDATED = "26 de diciembre de 2026";
+const UPDATED = "28 de diciembre de 2026";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -47,6 +47,11 @@ export default function PrivacyPage() {
           <li>
             Lo que cargas: cuentas, movimientos, categorías, presupuestos, recurrentes, cuotas y
             metas. La app no se conecta a tu banco ni pide números de tarjeta.
+          </li>
+          <li>
+            Si importas el resumen de tu banco, el archivo se lee en el servidor y se descarta: no
+            se guarda ni se envía a nadie. Solo quedan los movimientos que confirmas, con la
+            descripción tal como la escribió el banco.
           </li>
         </ul>
       </Section>

@@ -22,6 +22,7 @@ de hoy. Con `EXCHANGE_RATES_ONLINE=False` (los tests) nunca se sale a internet.
 import json
 import urllib.error
 import urllib.request
+from bisect import bisect_right
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
@@ -36,6 +37,10 @@ TIMEOUT_SECONDS = 4
 ARGENTINADATOS_LOOKBACK_DAYS = 3
 ARGENTINADATOS_URL = (
     "https://api.argentinadatos.com/v1/cotizaciones/dolares/{casa}/{day:%Y/%m/%d}"
+)
+ARGENTINADATOS_SERIES_URL = "https://api.argentinadatos.com/v1/cotizaciones/dolares/{casa}"
+FRANKFURTER_SERIES_URL = (
+    "https://api.frankfurter.dev/v1/{first:%Y-%m-%d}..{last:%Y-%m-%d}?base=USD&symbols={quote}"
 )
 FRANKFURTER_URL = "https://api.frankfurter.dev/v1/{day:%Y-%m-%d}?base={base}&symbols={quote}"
 
@@ -150,6 +155,59 @@ def get_rate(day, from_currency, to_currency, dollar_type):
     if not from_usd or not to_usd:
         return None
     return (to_usd / from_usd).quantize(RATE_PRECISION)
+
+
+def _series_dollar_ars(casa, _first, _last):
+    data = _http_get_json(ARGENTINADATOS_SERIES_URL.format(casa=casa))
+    return {date.fromisoformat(row["fecha"]): Decimal(str(row["venta"])) for row in data}
+
+
+def _series_frankfurter(quote, first, last):
+    data = _http_get_json(FRANKFURTER_SERIES_URL.format(first=first, last=last, quote=quote))
+    return {
+        date.fromisoformat(day): Decimal(str(rates[quote])) for day, rates in data["rates"].items()
+    }
+
+
+def preload_rates(days, currencies, dollar_type):
+    """Deja guardadas las cotizaciones del dólar en `currencies` de todos esos días con un solo
+    pedido por moneda. Para importar un resumen: día por día serían decenas de pedidos seguidos.
+    Lo que no se pueda traer lo resuelve después `get_rate()` como siempre."""
+    if not current_app.config.get("EXCHANGE_RATES_ONLINE", True):
+        return
+    today = date.today()
+    for currency in set(currencies) - {"USD"}:
+        if currency == "ARS":
+            source, key, fetch = f"argentinadatos:{dollar_type}", dollar_type, _series_dollar_ars
+        else:
+            source, key, fetch = "frankfurter", currency, _series_frankfurter
+        wanted = {min(day, today) for day in days}
+        wanted -= {
+            row.day
+            for row in ExchangeRate.query.filter(
+                ExchangeRate.base == "USD",
+                ExchangeRate.quote == currency,
+                ExchangeRate.source == source,
+                ExchangeRate.day.in_(wanted),
+            )
+        }
+        if len(wanted) < 2 or _source_down(source):
+            continue
+        # Desde una semana antes: un lunes feriado usa la del viernes
+        try:
+            series = fetch(key, min(wanted) - timedelta(days=7), max(wanted))
+        except NoData:
+            continue
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, InvalidOperation):
+            g.rate_sources_down.add(source)
+            continue
+        known = sorted(day for day, rate in series.items() if rate > 0)
+        for day in wanted:
+            position = bisect_right(known, day)
+            # Mucho más vieja que el día pedido = la serie no llega hasta ahí
+            if position and day - known[position - 1] <= timedelta(days=7):
+                rate = series[known[position - 1]].quantize(RATE_PRECISION)
+                _store(day, "USD", currency, source, rate)
 
 
 def to_base(amount, rate):
