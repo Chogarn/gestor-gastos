@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { User, api, isUnauthorized } from "@/lib/api";
 import { UserProvider } from "@/lib/user-context";
 import { VIEWS } from "@/lib/views";
+import AppLogo from "./AppLogo";
 import { FeedbackProvider } from "./Feedback";
 import { InfoIcon } from "./icons";
 import { Loading, Skeleton } from "./Skeleton";
@@ -95,12 +96,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto grid w-full max-w-6xl grid-cols-[1fr_auto] items-center gap-x-6 gap-y-2 px-6 pt-3 sm:grid-cols-[1fr_auto_1fr]">
           {/* whitespace-nowrap: en un móvil de 390px el nombre se partía en dos líneas */}
           <Link href="/dashboard" className="flex items-center gap-2 whitespace-nowrap text-lg font-semibold">
-            <span
-              aria-hidden="true"
-              className="flex size-8 items-center justify-center rounded-lg bg-emerald-600 text-white"
-            >
-              $
-            </span>
+            <AppLogo className="size-8 shrink-0 rounded-lg" />
             Gestor de gastos
           </Link>
 

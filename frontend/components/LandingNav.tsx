@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { usePublicConfig } from "@/lib/demo";
+import AppLogo from "./AppLogo";
 
 const buttonBase = "whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium sm:px-4";
 
@@ -26,12 +27,7 @@ export default function LandingNav() {
     <header className="relative -mb-px bg-emerald-800 text-white dark:bg-emerald-900">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-6">
         <Link href="/" className="flex items-center gap-2 text-lg font-semibold">
-          <span
-            aria-hidden="true"
-            className="flex size-8 items-center justify-center rounded-lg bg-emerald-600 text-white"
-          >
-            $
-          </span>
+          <AppLogo className="size-8 shrink-0 rounded-lg" />
           {/* En el celular no entra junto a los botones: queda el ícono */}
           <span className="sr-only sm:not-sr-only">Gestor de gastos</span>
         </Link>
