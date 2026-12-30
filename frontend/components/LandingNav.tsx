@@ -23,48 +23,51 @@ export default function LandingNav() {
   }, []);
 
   return (
-    <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 p-6">
-      <Link href="/" className="flex items-center gap-2 text-lg font-semibold">
-        <span
-          aria-hidden="true"
-          className="flex size-8 items-center justify-center rounded-lg bg-emerald-600 text-white"
-        >
-          $
-        </span>
-        Gestor de gastos
-      </Link>
-
-      <nav aria-label="Acceso" className="ml-auto flex min-h-10 shrink-0 items-center gap-1 sm:gap-2">
-        {loggedIn === true && (
-          <Link
-            href="/dashboard"
-            className={`${buttonBase} bg-emerald-600 text-white hover:bg-emerald-700`}
+    <header className="relative -mb-px bg-emerald-800 text-white dark:bg-emerald-900">
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-6">
+        <Link href="/" className="flex items-center gap-2 text-lg font-semibold">
+          <span
+            aria-hidden="true"
+            className="flex size-8 items-center justify-center rounded-lg bg-emerald-600 text-white"
           >
-            Ir a mi panel
-          </Link>
-        )}
-        {loggedIn === false && config && !demoOnly && (
-          <>
+            $
+          </span>
+          {/* En el celular no entra junto a los botones: queda el ícono */}
+          <span className="sr-only sm:not-sr-only">Gestor de gastos</span>
+        </Link>
+
+        <nav
+          aria-label="Acceso"
+          className="ml-auto flex min-h-10 shrink-0 items-center gap-1 sm:gap-2"
+        >
+          {loggedIn === true && (
             <Link
-              href="/login"
-              className={`${buttonBase} hover:bg-zinc-100 dark:hover:bg-zinc-900`}
+              href="/dashboard"
+              className={`${buttonBase} bg-white text-emerald-800 hover:bg-emerald-50`}
             >
-              Iniciar sesión
+              Ir a mi panel
             </Link>
-            <Link
-              href="/register"
-              className={`${buttonBase} ${
-                // Con demo, el botón que tiene que destacar es "Probar la demo"
-                config.demo
-                  ? "border border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-                  : "bg-emerald-600 text-white hover:bg-emerald-700"
-              }`}
-            >
-              Crear cuenta
-            </Link>
-          </>
-        )}
-      </nav>
+          )}
+          {loggedIn === false && config && !demoOnly && (
+            <>
+              <Link href="/login" className={`${buttonBase} hover:bg-white/10`}>
+                Iniciar sesión
+              </Link>
+              <Link
+                href="/register"
+                className={`${buttonBase} ${
+                  // Con demo, el botón que tiene que destacar es "Probar la demo"
+                  config.demo
+                    ? "border border-white/50 hover:bg-white/10"
+                    : "bg-white text-emerald-800 hover:bg-emerald-50"
+                }`}
+              >
+                Crear cuenta
+              </Link>
+            </>
+          )}
+        </nav>
+      </div>
     </header>
   );
 }
