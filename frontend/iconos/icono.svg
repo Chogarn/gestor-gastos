@@ -1,13 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <!-- Todo el dibujo entra en el círculo de radio 205: es lo que Android nunca recorta. Al cambiarlo: node iconos/generar.mjs -->
-  <rect width="512" height="512" fill="#065f46" />
-  <path d="M92 210L316 120a30 30 0 0 1 42 28V210z" fill="#6ee7b7" />
-  <path d="M92 208H372a40 40 0 0 1 40 40V352a40 40 0 0 1-40 40H132a40 40 0 0 1-40-40z" fill="#fff" />
-  <path d="M430 224H344a76 76 0 0 0 0 152H430a16 16 0 0 0 16-16V240a16 16 0 0 0-16-16z" fill="#065f46" />
-  <path d="M420 238H344a62 62 0 0 0 0 124H420a12 12 0 0 0 12-12V250a12 12 0 0 0-12-12z" fill="#022c22" />
-  <g fill="none" stroke-width="30">
-    <path d="M377.7 304.7A34 34 0 0 1 310.3 304.7" stroke="#fff" />
-    <path d="M310.3 295.3A34 34 0 0 1 339.3 266.3" stroke="#6ee7b7" />
-    <path d="M348.7 266.3A34 34 0 0 1 377.7 295.3" stroke="#fbbf24" />
-  </g>
+  <rect width="512" height="512" fill="#059669" />
+  <path d="M136 122a30 30 0 0 1 30-30H346a30 30 0 0 1 30 30V414L336 384L296 414L256 384L216 414L176 384L136 414z" fill="#fff" />
+  <rect x="172" y="138" width="168" height="38" rx="19" fill="#065f46" />
+  <rect x="172" y="198" width="112" height="38" rx="19" fill="#fb7185" />
+  <rect x="172" y="258" width="144" height="38" rx="19" fill="#2563eb" />
+  <rect x="172" y="318" width="72" height="38" rx="19" fill="#fbbf24" />
 </svg>
