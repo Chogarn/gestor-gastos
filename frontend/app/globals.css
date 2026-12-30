@@ -42,6 +42,7 @@
   --animate-dialog-in: dialog-in 0.15s ease-out;
   --animate-grow: grow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-ring: ring 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fan: fan 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
 
   @keyframes grow {
     from {
@@ -53,6 +54,14 @@
   @keyframes ring {
     from {
       stroke-dashoffset: var(--ring-empty);
+    }
+  }
+
+  /* Portada: las tarjetas salen de atrás del teléfono; el final es la posición del elemento */
+  @keyframes fan {
+    from {
+      translate: var(--fan-x) 0;
+      rotate: 0deg;
     }
   }
 

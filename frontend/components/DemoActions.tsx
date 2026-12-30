@@ -7,26 +7,14 @@ import { ApiError, api } from "@/lib/api";
 import { usePublicConfig } from "@/lib/demo";
 import { PlayIcon } from "./icons";
 
-type Variant = "hero" | "banner";
+type Variant = "hero" | "secondary";
 
-// Mismos botones que tenía la portada; en el bloque verde del final van invertidos
-const styles: Record<Variant, { primary: string; secondary: string; note: string; row: string }> = {
-  hero: {
-    primary:
-      "inline-flex items-center gap-2 rounded-md bg-emerald-600 px-4 py-3 sm:px-6 text-base font-medium text-white hover:bg-emerald-700 disabled:opacity-70",
-    secondary:
-      "inline-flex items-center gap-2 rounded-md border border-zinc-300 px-4 py-3 sm:px-6 text-base font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900",
-    note: "text-sm text-zinc-500",
-    row: "",
-  },
-  banner: {
-    primary:
-      "inline-flex items-center gap-2 rounded-md bg-white px-4 py-3 sm:px-6 text-base font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-70",
-    secondary:
-      "inline-flex items-center gap-2 rounded-md border border-white/60 px-4 py-3 sm:px-6 text-base font-medium hover:bg-emerald-700",
-    note: "text-sm text-emerald-50",
-    row: "justify-center",
-  },
+/** Botones de la portada: siempre van sobre verde oscuro. */
+const button =
+  "inline-flex items-center gap-2 rounded-lg border px-4 py-3 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-5";
+export const landingButton = {
+  solid: `${button} border-white bg-white text-emerald-800 hover:bg-emerald-50 disabled:opacity-70`,
+  outline: `${button} border-white/50 hover:bg-white/10 disabled:opacity-70`,
 };
 
 /** Botón que crea un usuario demo y entra al panel. */
@@ -54,7 +42,7 @@ export function DemoButton({ className }: { className: string }) {
         {busy ? "Preparando la demo…" : "Probar la demo"}
       </button>
       {error && (
-        <p role="alert" className="basis-full text-sm text-red-600">
+        <p role="alert" className="basis-full text-sm font-medium text-rose-200">
           {error}
         </p>
       )}
@@ -66,48 +54,60 @@ export function DemoButton({ className }: { className: string }) {
  * Botones principales de la portada. En modo demo (ver `lib/demo.ts`): "Probar la demo" y, si
  * el registro no está cerrado, crear cuenta (iniciar sesión queda arriba, en `LandingNav`).
  * Sin modo demo, los botones son crear cuenta e iniciar sesión.
+ *
+ * `variant="secondary"` los deja todos con borde, para cuando el que destaca es otro (el de
+ * instalar, al final). `before`/`after`: ese otro botón, en la misma fila.
  */
 export default function DemoActions({
   variant,
   signupLabel,
   loginLabel,
+  before,
+  after,
 }: {
   variant: Variant;
   signupLabel: string;
   loginLabel: string;
+  before?: React.ReactNode;
+  after?: React.ReactNode;
 }) {
   const config = usePublicConfig();
-  const s = styles[variant];
+  const primary = variant === "hero" ? landingButton.solid : landingButton.outline;
 
-  // Mientras se pregunta, un hueco del mismo alto: sin botones equivocados por un instante
-  if (!config) return <div aria-hidden="true" className="h-12" />;
-
-  if (!config.demo) {
-    return (
-      <div className={`flex flex-wrap gap-3 ${s.row}`}>
-        <Link href="/register" className={s.primary}>
-          {signupLabel}
-        </Link>
-        <Link href="/login" className={s.secondary}>
-          {loginLabel}
-        </Link>
-      </div>
-    );
-  }
+  // Mientras se pregunta, los botones de la demo ocupan su lugar sin verse (`invisible` también
+  // los saca del teclado): ni botones equivocados por un instante ni saltos al aparecer
+  const { demo, registration } = config ?? { demo: true, registration: "open" };
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className={`flex flex-wrap gap-3 ${s.row}`}>
-        <DemoButton className={s.primary} />
-        {config.registration !== "closed" && (
-          <Link href="/register" className={s.secondary}>
-            {signupLabel}
-          </Link>
+    <div className={config ? "" : "invisible"}>
+      <div className="flex flex-wrap gap-2.5">
+        {before}
+        {demo ? (
+          <>
+            <DemoButton className={primary} />
+            {registration !== "closed" && (
+              <Link href="/register" className={landingButton.outline}>
+                {signupLabel}
+              </Link>
+            )}
+          </>
+        ) : (
+          <>
+            <Link href="/register" className={primary}>
+              {signupLabel}
+            </Link>
+            <Link href="/login" className={landingButton.outline}>
+              {loginLabel}
+            </Link>
+          </>
         )}
+        {after}
       </div>
-      <p className={s.note}>
-        La demo se abre sin registrarte, con 6 meses de datos de ejemplo que se borran en 24 h.
-      </p>
+      {demo && variant === "hero" && (
+        <p className="mt-3 max-w-sm text-sm text-emerald-100">
+          La demo se abre sin registrarte, con 6 meses de datos de ejemplo que se borran en 24 h.
+        </p>
+      )}
     </div>
   );
 }
