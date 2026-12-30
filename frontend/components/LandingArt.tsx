@@ -1,3 +1,4 @@
+import AppLogo from "./AppLogo";
 import { BankIcon, CardIcon, CashIcon, WalletIcon } from "./icons";
 
 // Dibujos de la portada, hechos con HTML/SVG (sin imágenes: siguen al tema claro/oscuro y no
@@ -23,16 +24,6 @@ const ARCS = CATEGORIES.map((c, i) => ({
   length: (c.amount / TOTAL) * CIRCUMFERENCE,
   start: (CATEGORIES.slice(0, i).reduce((sum, p) => sum + p.amount, 0) / TOTAL) * CIRCUMFERENCE,
 }));
-
-function LogoMark({ className }: { className: string }) {
-  return (
-    <span
-      className={`flex items-center justify-center bg-emerald-600 font-bold text-white ${className}`}
-    >
-      $
-    </span>
-  );
-}
 
 /** Mismos degradados que las tarjetas de /accounts (`KIND_STYLE` en `AccountsView`). `place`
  * la ubica detrás del teléfono; `--fan-x` es de dónde sale al abrirse el abanico. */
@@ -85,7 +76,7 @@ export function PhoneArt() {
 
       <div className="absolute top-3 left-1/2 -ml-37 w-74 overflow-hidden rounded-[2.75rem] border-[9px] border-zinc-900 bg-page text-[0.8125rem] text-foreground shadow-2xl ring-1 ring-zinc-600">
         <div className="flex items-center gap-2 border-b border-zinc-200 bg-background px-4 pt-4 pb-3 font-semibold dark:border-zinc-800">
-          <LogoMark className="size-6 rounded-md text-sm" />
+          <AppLogo className="size-6 rounded-md" />
           Gestor de gastos
         </div>
         <div className={box}>
@@ -309,7 +300,7 @@ export function HomeScreenArt() {
       {app}
       {app}
       <span className="col-span-2 row-span-2 text-center text-sm font-semibold text-white">
-        <LogoMark className="mb-1 aspect-square w-full rounded-3xl text-5xl shadow-xl" />
+        <AppLogo className="mb-1 aspect-square w-full rounded-3xl shadow-xl" />
         Gastos
       </span>
       {app}

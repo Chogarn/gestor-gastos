@@ -3,7 +3,7 @@
 // deben quedar en el equipo (ni verse después de cerrar sesión o tras publicar otra versión).
 
 // Cambiar el número al modificar offline.html, para que se vuelva a descargar
-const CACHE = "offline-v1";
+const CACHE = "offline-v2";
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (event) => {
